@@ -18,6 +18,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun MonitorScreen(vm: NexoraViewModel) {
@@ -47,12 +50,14 @@ fun MonitorScreen(vm: NexoraViewModel) {
                 if (r.pkg.isNotEmpty()) {
                     Text(gameName, color = NX.PurpleLight, fontSize = 13.sp, maxLines = 1)
                     Text("Rata-rata ${r.avg}  •  Min ${r.min}  •  Maks ${r.max}", color = NX.Muted, fontSize = 12.sp)
+                    Text("1% Low ${r.low1}", color = NX.Muted, fontSize = 12.sp)
                 } else {
                     Text(
                         "Aktifkan overlay, lalu buka game. FPS tampil di atas layar game dan dicatat di sini.",
                         color = NX.Muted, fontSize = 12.sp, lineHeight = 17.sp
                     )
                 }
+                if (running) Text(r.status, color = NX.Muted, fontSize = 11.sp, lineHeight = 15.sp)
                 Sparkline(
                     r.history.map { it.toFloat() }, NX.Purple, 0f, maxOf(60, r.max).toFloat(),
                     Modifier.fillMaxWidth().height(70.dp)
@@ -66,6 +71,7 @@ fun MonitorScreen(vm: NexoraViewModel) {
             }
         }
 
+        SessionHistory(vm, running, r.pkg)
         MetricCard(Icons.Default.Memory, "CPU", if (vm.shizukuGranted) "${vm.cpu}%" else "-- (butuh Shizuku)", vm.cpuHist, 0f, 100f)
         MetricCard(Icons.Default.DeveloperBoard, "RAM", "${vm.ramPct}%  (${vm.ramUsedMb} / ${vm.ramTotalMb} MB)", vm.ramHist, 0f, 100f)
         MetricCard(Icons.Default.Thermostat, "Suhu Baterai", "${"%.1f".format(vm.temp)}°C", vm.tempHist, 25f, 50f)
@@ -93,6 +99,33 @@ private fun MetricCard(icon: ImageVector, title: String, value: String, values: 
             }
             Spacer(Modifier.height(4.dp))
             Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun SessionHistory(vm: NexoraViewModel, running: Boolean, pkg: String) {
+    val rows = remember(running, pkg) { vm.prefs.sessions().map { it.split("|") }.filter { it.size >= 7 } }
+    GlassCard(Modifier.fillMaxWidth(), radius = 20.dp) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.History, null, tint = NX.PurpleLight)
+                Spacer(Modifier.width(8.dp))
+                Text("Riwayat Sesi FPS", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            }
+            if (rows.isEmpty()) {
+                Text("Belum ada sesi. Main game minimal 20 detik dengan overlay aktif.", color = NX.Muted, fontSize = 12.sp)
+            } else {
+                Sparkline(rows.reversed().map { it[2].toFloat() }, NX.Purple, 0f, 120f, Modifier.fillMaxWidth().height(50.dp))
+                rows.take(6).forEach { f ->
+                    val name = vm.apps.firstOrNull { it.pkg == f[1] }?.label ?: f[1]
+                    val time = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(f[0].toLong()))
+                    Column {
+                        Text(name, fontWeight = FontWeight.Medium, fontSize = 14.sp, maxLines = 1)
+                        Text("$time • ${f[6].toLong() / 60} mnt • Rata-rata ${f[2]} • Min ${f[3]} • Maks ${f[4]} • 1% Low ${f[5]}", color = NX.Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                    }
+                }
+            }
         }
     }
 }

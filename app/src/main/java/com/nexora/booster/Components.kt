@@ -10,6 +10,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,8 +34,19 @@ object NX {
     val Bg = Color(0xFF0A0614)
     val Card2 = Color(0xFF1A1230)
     val Border = Color(0x3DD9C8FF)
-    val Purple = Color(0xFFA78BFF)
-    val PurpleLight = Color(0xFFD9CCFF)
+    var Purple by mutableStateOf(Color(0xFFA78BFF))
+    var PurpleLight by mutableStateOf(Color(0xFFD9CCFF))
+    val ACCENTS = listOf(
+        "Ungu" to (Color(0xFFA78BFF) to Color(0xFFD9CCFF)),
+        "Pink" to (Color(0xFFFF8FC7) to Color(0xFFFFD0E8)),
+        "Biru" to (Color(0xFF6FB7FF) to Color(0xFFC7E3FF)),
+        "Hijau" to (Color(0xFF4DE08F) to Color(0xFFBDF5D6))
+    )
+    fun setAccent(i: Int) {
+        val a = ACCENTS.getOrNull(i) ?: ACCENTS[0]
+        Purple = a.second.first
+        PurpleLight = a.second.second
+    }
     val Pink = Color(0xFFFF8FC7)
     val Ink = Color(0xFFF7F3FF)
     val Muted = Color(0xFFC4BCDD)

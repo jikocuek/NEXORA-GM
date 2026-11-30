@@ -70,6 +70,27 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
     var favorites by mutableStateOf(prefs.favorites)
     var whitelist by mutableStateOf(prefs.whitelist)
 
+    var resScale by mutableIntStateOf(prefs.resScale)
+
+    fun reloadFromPrefs() {
+        perfMode = prefs.perfMode; coolerMode = prefs.coolerMode; touchMode = prefs.touchMode; dndMode = prefs.dndMode
+        autoBoost = prefs.autoBoost; autoOverlay = prefs.autoOverlay
+        favorites = prefs.favorites; whitelist = prefs.whitelist; resScale = prefs.resScale
+        NX.setAccent(prefs.accent)
+    }
+
+    fun setResolution(scale: Int) {
+        if (!requireShizuku()) return
+        runBusy(if (scale >= 100) "Mengembalikan resolusi…" else "Mengubah resolusi ke $scale%…") {
+            val ok = Optimizer.setResolution(scale)
+            if (ok) {
+                resScale = scale
+                prefs.resScale = scale
+            }
+            toast = if (!ok) "Gagal mengubah resolusi" else if (scale >= 100) "Resolusi dikembalikan ke default" else "Resolusi diturunkan ke $scale%"
+        }
+    }
+
     var busyLabel by mutableStateOf<String?>(null)
     var toast by mutableStateOf<String?>(null)
     var apps by mutableStateOf<List<AppEntry>>(emptyList())
@@ -103,6 +124,10 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshPermissions() {
+        if (perfMode != prefs.perfMode) perfMode = prefs.perfMode
+        if (coolerMode != prefs.coolerMode) coolerMode = prefs.coolerMode
+        if (touchMode != prefs.touchMode) touchMode = prefs.touchMode
+        if (dndMode != prefs.dndMode) dndMode = prefs.dndMode
         shizukuRunning = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
         shizukuGranted = shizukuRunning &&
             runCatching { Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
@@ -298,6 +323,8 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
         if (!requireShizuku()) return
         runBusy("Mereset optimasi…") {
             Optimizer.resetAll(ctx)
+            Optimizer.resetResolution()
+            resScale = 100; prefs.resScale = 100
             perfMode = false; coolerMode = false; touchMode = false; dndMode = false
             prefs.perfMode = false; prefs.coolerMode = false; prefs.touchMode = false; prefs.dndMode = false
             toast = "Semua optimasi dikembalikan ke default"

@@ -25,7 +25,7 @@ private data class Tool(
 )
 
 @Composable
-fun ToolsScreen(vm: NexoraViewModel, onWhitelist: () -> Unit, onPermission: () -> Unit) {
+fun ToolsScreen(vm: NexoraViewModel, onWhitelist: () -> Unit, onPermission: () -> Unit, onOpen: (Int) -> Unit = {}) {
     val overlayRunning by OverlayService.running.collectAsState()
     val tools = listOf(
         Tool(Icons.Default.RocketLaunch, "Performance Mode", "Refresh rate maks, Game Mode & animasi cepat", vm.perfMode) { vm.togglePerf() },
@@ -35,6 +35,9 @@ fun ToolsScreen(vm: NexoraViewModel, onWhitelist: () -> Unit, onPermission: () -
         Tool(Icons.Default.DoNotDisturbOn, "Mode Fokus", "Bisukan notifikasi saat bermain", vm.dndMode) { vm.toggleDnd() },
         Tool(Icons.Default.DeleteSweep, "Bersihkan Cache", "Hapus cache semua aplikasi", false) { vm.clearCache() },
         Tool(Icons.Default.Layers, "Overlay FPS", "Tampilkan FPS, CPU & suhu di atas game", overlayRunning) { vm.toggleOverlay() },
+        Tool(Icons.Default.Tune, "Overlay & Suhu", "Atur tampilan overlay & peringatan suhu", false) { onOpen(4) },
+        Tool(Icons.Default.AspectRatio, "Resolusi Layar", "Turunkan resolusi untuk game lebih ringan", vm.resScale < 100) { onOpen(5) },
+        Tool(Icons.Default.Palette, "Tampilan & Backup", "Warna aksen, background, backup", false) { onOpen(6) },
         Tool(Icons.Default.Shield, "Pengecualian", "Aplikasi yang tidak boleh dihentikan", false) { onWhitelist() },
         Tool(Icons.Default.VerifiedUser, "Permission", "Aktifkan semua izin lewat Shizuku", vm.allPermissionsOk) { onPermission() },
         Tool(Icons.Default.RestartAlt, "Reset Optimasi", "Kembalikan semua pengaturan default", false) { vm.resetAll() }

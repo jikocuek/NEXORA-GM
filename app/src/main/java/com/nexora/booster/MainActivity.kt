@@ -7,6 +7,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import java.io.File
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
@@ -63,8 +69,28 @@ class MainActivity : ComponentActivity() {
         runOnUiThread { vm.refreshPermissions() }
     }
 
+    private var customBg by mutableStateOf<ImageBitmap?>(null)
+    private val bgFile get() = File(filesDir, "bg_custom.jpg")
+
+    private val pickBg = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching {
+            val bmp = contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it) } ?: return@runCatching
+            val s = minOf(1f, 1600f / maxOf(bmp.width, bmp.height))
+            val out = if (s < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt(), (bmp.height * s).toInt(), true) else bmp
+            bgFile.outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+            customBg = out.asImageBitmap()
+        }.onFailure { vm.toast = "Gagal memuat foto" }
+    }
+
+    private fun loadCustomBg() {
+        customBg = if (bgFile.exists()) runCatching { BitmapFactory.decodeFile(bgFile.path)?.asImageBitmap() }.getOrNull() else null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NX.setAccent(vm.prefs.accent)
+        loadCustomBg()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AColor.TRANSPARENT)
@@ -81,7 +107,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             NexoraTheme {
                 var tab by remember { mutableIntStateOf(0) }
-                var dialog by remember { mutableIntStateOf(0) } // 0 none, 1 settings, 2 pro, 3 whitelist
+                var dialog by remember { mutableIntStateOf(0) } // 0 none, 1 settings, 2 pro, 3 whitelist, 4 overlay, 5 resolusi, 6 tampilan, 7 profil
+                var profileApp by remember { mutableStateOf<AppEntry?>(null) }
                 var splash by remember { mutableStateOf(true) }
                 val snack = remember { SnackbarHostState() }
 
@@ -97,10 +124,12 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Box(Modifier.fillMaxSize().background(NX.Bg)) {
-                    Image(
-                        painterResource(R.drawable.bg_nexora), null,
-                        Modifier.fillMaxSize(), contentScale = ContentScale.Crop
-                    )
+                    val cb = customBg
+                    if (cb != null) {
+                        Image(cb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    } else {
+                        Image(painterResource(R.drawable.bg_nexora), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    }
                     Box(Modifier.fillMaxSize().background(NX.Scrim))
                     Scaffold(
                         containerColor = Color.Transparent,
@@ -120,9 +149,9 @@ class MainActivity : ComponentActivity() {
                                         vm, onNav = { tab = it }, onPermission = { onPermissionClick() },
                                         onPro = { dialog = 2 }, onSettings = { dialog = 1 }
                                     )
-                                    1 -> GamesScreen(vm)
+                                    1 -> GamesScreen(vm, onProfile = { profileApp = it; dialog = 7 })
                                     2 -> MonitorScreen(vm)
-                                    else -> ToolsScreen(vm, onWhitelist = { dialog = 3 }, onPermission = { onPermissionClick() })
+                                    else -> ToolsScreen(vm, onWhitelist = { dialog = 3 }, onPermission = { onPermissionClick() }, onOpen = { dialog = it })
                                 }
                             }
                         }
@@ -135,7 +164,16 @@ class MainActivity : ComponentActivity() {
                         BusyOverlay(vm.busyLabel ?: "")
                     }
                     when (dialog) {
-                        1 -> SettingsDialog(vm, onWhitelist = { dialog = 3 }, onDismiss = { dialog = 0 })
+                        1 -> SettingsDialog(vm, onWhitelist = { dialog = 3 }, onOpen = { dialog = it }, onDismiss = { dialog = 0 })
+                        4 -> OverlayOptionsDialog(vm) { dialog = 0 }
+                        5 -> ResolutionDialog(vm) { dialog = 0 }
+                        6 -> AppearanceDialog(
+                            vm,
+                            onPickBg = { pickBg.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            onResetBg = { bgFile.delete(); customBg = null },
+                            onDismiss = { dialog = 0 }
+                        )
+                        7 -> profileApp?.let { app -> ProfileDialog(vm, app) { dialog = 0 } }
                         2 -> ProDialog { dialog = 0 }
                         3 -> WhitelistDialog(vm) { dialog = 0 }
                     }

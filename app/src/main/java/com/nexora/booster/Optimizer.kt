@@ -160,4 +160,21 @@ object Optimizer {
             )
         )
     }
+
+    suspend fun setResolution(scale: Int): Boolean {
+        if (scale >= 100) return resetResolution()
+        val size = Shell.exec("wm size").out
+        val m = Regex("""Physical size:\s*(\d+)x(\d+)""").find(size) ?: return false
+        val w = m.groupValues[1].toInt()
+        val h = m.groupValues[2].toInt()
+        val d = Regex("""Physical density:\s*(\d+)""").find(Shell.exec("wm density").out)
+            ?.groupValues?.get(1)?.toInt() ?: return false
+        val nw = (w * scale / 100 / 2) * 2
+        val nh = (h * scale / 100 / 2) * 2
+        val a = Shell.exec("wm size ${nw}x$nh")
+        val b = Shell.exec("wm density ${d * scale / 100}")
+        return a.ok && b.ok
+    }
+
+    suspend fun resetResolution(): Boolean = Shell.exec("wm size reset; wm density reset").ok
 }

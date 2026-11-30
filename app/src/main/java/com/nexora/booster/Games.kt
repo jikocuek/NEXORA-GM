@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun GamesScreen(vm: NexoraViewModel) {
+fun GamesScreen(vm: NexoraViewModel, onProfile: (AppEntry) -> Unit = {}) {
     var tab by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
 
@@ -71,6 +71,10 @@ fun GamesScreen(vm: NexoraViewModel) {
                         Column(Modifier.weight(1f)) {
                             Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(app.pkg, color = NX.Muted, fontSize = 10.sp, maxLines = 1)
+                        }
+                        val hasProfile = vm.prefs.profile(app.pkg) != null
+                        IconButton(onClick = { onProfile(app) }) {
+                            Icon(Icons.Default.Tune, "Profil", tint = if (hasProfile) NX.Purple else NX.Muted)
                         }
                         val fav = app.pkg in vm.favorites
                         IconButton(onClick = { vm.toggleFavorite(app.pkg) }) {
