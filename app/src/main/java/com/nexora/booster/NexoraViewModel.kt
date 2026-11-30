@@ -188,12 +188,12 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
         prefs.whitelist = n
     }
 
-    fun setAutoBoost(v: Boolean) {
+    fun updateAutoBoost(v: Boolean) {
         autoBoost = v
         prefs.autoBoost = v
     }
 
-    fun setAutoOverlay(v: Boolean) {
+    fun updateAutoOverlay(v: Boolean) {
         autoOverlay = v
         prefs.autoOverlay = v
     }

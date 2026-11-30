@@ -27,8 +27,8 @@ fun SettingsDialog(vm: NexoraViewModel, onWhitelist: () -> Unit, onDismiss: () -
         title = { Text("Pengaturan") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SwitchRow("Auto Boost saat buka game", vm.autoBoost) { vm.setAutoBoost(it) }
-                SwitchRow("Auto overlay FPS saat main", vm.autoOverlay) { vm.setAutoOverlay(it) }
+                SwitchRow("Auto Boost saat buka game", vm.autoBoost) { vm.updateAutoBoost(it) }
+                SwitchRow("Auto overlay FPS saat main", vm.autoOverlay) { vm.updateAutoOverlay(it) }
                 TextButton(onClick = { onDismiss(); onWhitelist() }) { Text("Pengecualian aplikasi") }
                 TextButton(onClick = { onDismiss(); vm.resetAll() }) { Text("Reset semua optimasi") }
             }
