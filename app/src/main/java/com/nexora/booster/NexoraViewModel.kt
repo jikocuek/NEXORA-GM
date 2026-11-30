@@ -8,9 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.BatteryManager
-import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,13 +36,15 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
     // ---- permissions ----
     var shizukuRunning by mutableStateOf(false)
     var shizukuGranted by mutableStateOf(false)
-    var overlayOk by mutableStateOf(false)
+    /** true = Shizuku pernah diizinkan (tersimpan) tapi layanannya sedang tidak terjangkau; menunggu tersambung lagi otomatis. */
+    var shizukuReconnecting by mutableStateOf(false)
+    var shizukuSaved by mutableStateOf(prefs.shizukuSaved)
+    private var lastAliveMs = 0L
     var notifOk by mutableStateOf(false)
-    val allPermissionsOk: Boolean get() = shizukuGranted && overlayOk && notifOk
+    val allPermissionsOk: Boolean get() = shizukuGranted && notifOk
     val missingPermissions: List<String>
         get() = buildList {
             if (!shizukuGranted) add("Shizuku")
-            if (!overlayOk) add("Overlay")
             if (!notifOk) add("Notifikasi")
         }
 
@@ -66,7 +66,7 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
     var touchMode by mutableStateOf(prefs.touchMode)
     var dndMode by mutableStateOf(prefs.dndMode)
     var autoBoost by mutableStateOf(prefs.autoBoost)
-    var autoOverlay by mutableStateOf(prefs.autoOverlay)
+    var autoWatch by mutableStateOf(prefs.autoWatch)
     var favorites by mutableStateOf(prefs.favorites)
     var whitelist by mutableStateOf(prefs.whitelist)
 
@@ -74,7 +74,7 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
 
     fun reloadFromPrefs() {
         perfMode = prefs.perfMode; coolerMode = prefs.coolerMode; touchMode = prefs.touchMode; dndMode = prefs.dndMode
-        autoBoost = prefs.autoBoost; autoOverlay = prefs.autoOverlay
+        autoBoost = prefs.autoBoost; autoWatch = prefs.autoWatch
         favorites = prefs.favorites; whitelist = prefs.whitelist; resScale = prefs.resScale
         NX.setAccent(prefs.accent)
     }
@@ -128,10 +128,25 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
         if (coolerMode != prefs.coolerMode) coolerMode = prefs.coolerMode
         if (touchMode != prefs.touchMode) touchMode = prefs.touchMode
         if (dndMode != prefs.dndMode) dndMode = prefs.dndMode
-        shizukuRunning = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
-        shizukuGranted = shizukuRunning &&
-            runCatching { Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
-        overlayOk = Settings.canDrawOverlays(ctx)
+        val alive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        val now = System.currentTimeMillis()
+        if (alive) {
+            lastAliveMs = now
+            shizukuRunning = true
+            shizukuGranted = runCatching { Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+            shizukuReconnecting = false
+            if (shizukuGranted && !prefs.shizukuSaved) {
+                prefs.shizukuSaved = true
+                shizukuSaved = true
+            }
+        } else if (prefs.shizukuSaved && lastAliveMs > 0 && now - lastAliveMs < GRACE_MS) {
+            // Putus sesaat (mis. pindah WiFi <-> data seluler): pertahankan status terhubung, jangan disconnect.
+            shizukuReconnecting = true
+        } else {
+            shizukuRunning = false
+            shizukuGranted = false
+            shizukuReconnecting = prefs.shizukuSaved
+        }
         notifOk = ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     }
 
@@ -218,9 +233,9 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
         prefs.autoBoost = v
     }
 
-    fun updateAutoOverlay(v: Boolean) {
-        autoOverlay = v
-        prefs.autoOverlay = v
+    fun updateAutoWatch(v: Boolean) {
+        autoWatch = v
+        prefs.autoWatch = v
     }
 
     // ---- actions ----
@@ -331,21 +346,17 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun toggleOverlay() {
-        if (OverlayService.running.value) {
-            ctx.stopService(Intent(ctx, OverlayService::class.java))
+    fun toggleWatcher() {
+        if (GameWatchService.running.value) {
+            ctx.stopService(Intent(ctx, GameWatchService::class.java))
             return
         }
         if (!requireShizuku()) return
-        if (!overlayOk) {
-            toast = "Izin overlay belum aktif — ketuk banner Permission"
-            return
-        }
-        startOverlay()
+        startWatcher()
     }
 
-    private fun startOverlay() {
-        ctx.startForegroundService(Intent(ctx, OverlayService::class.java))
+    private fun startWatcher() {
+        ctx.startForegroundService(Intent(ctx, GameWatchService::class.java))
     }
 
     fun launchGame(pkg: String) {
@@ -373,7 +384,7 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
                     busyLabel = null
                 }
             }
-            if (autoOverlay && overlayOk && shizukuGranted && !OverlayService.running.value) startOverlay()
+            if ((autoWatch || prefs.profile(pkg) != null) && shizukuGranted && !GameWatchService.running.value) startWatcher()
             ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
@@ -383,13 +394,12 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
         runBusy("Mengaktifkan semua permission…") {
             Optimizer.grantSelf(ctx)
             refreshPermissions()
-            if (!overlayOk) {
-                ctx.startActivity(
-                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }
             toast = if (allPermissionsOk) "Semua permission aktif ✓" else "Sebagian izin perlu diaktifkan manual di Pengaturan"
         }
+    }
+
+    companion object {
+        /** Toleransi putus sesaat sebelum Shizuku dianggap benar-benar mati. */
+        private const val GRACE_MS = 120_000L
     }
 }

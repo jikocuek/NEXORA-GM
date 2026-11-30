@@ -70,7 +70,7 @@ object Optimizer {
                 imePackage(ctx)?.let { add(it) }
                 smsPackage(ctx)?.let { add(it) }
                 dialerPackage(ctx)?.let { add(it) }
-                FpsProbe.foregroundPackage()?.let { add(it) }
+                Foreground.pkg()?.let { add(it) }
             }
             val pkgs = Shell.execBlocking("pm list packages -3").out.lines()
                 .mapNotNull { l -> l.trim().takeIf { it.startsWith("package:") }?.removePrefix("package:") }
@@ -153,7 +153,6 @@ object Optimizer {
         runAll(
             listOf(
                 "pm grant $p android.permission.POST_NOTIFICATIONS",
-                "appops set $p SYSTEM_ALERT_WINDOW allow",
                 "appops set $p RUN_IN_BACKGROUND allow",
                 "appops set $p RUN_ANY_IN_BACKGROUND allow",
                 "cmd deviceidle whitelist +$p"

@@ -39,8 +39,8 @@ fun SettingsDialog(vm: NexoraViewModel, onWhitelist: () -> Unit, onOpen: (Int) -
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SwitchRow("Auto Boost saat buka game", vm.autoBoost) { vm.updateAutoBoost(it) }
-                SwitchRow("Auto overlay FPS saat main", vm.autoOverlay) { vm.updateAutoOverlay(it) }
-                TextButton(onClick = { onDismiss(); onOpen(4) }) { Text("Overlay & peringatan suhu") }
+                SwitchRow("Pemantau game otomatis saat main", vm.autoWatch) { vm.updateAutoWatch(it) }
+                TextButton(onClick = { onDismiss(); onOpen(4) }) { Text("Peringatan suhu") }
                 TextButton(onClick = { onDismiss(); onOpen(5) }) { Text("Resolusi layar") }
                 TextButton(onClick = { onDismiss(); onOpen(6) }) { Text("Tampilan, tema & backup") }
                 TextButton(onClick = { onDismiss(); onWhitelist() }) { Text("Pengecualian aplikasi") }
@@ -91,15 +91,6 @@ fun WhitelistDialog(vm: NexoraViewModel, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SliderRow(label: String, value: Int, range: ClosedFloatingPointRange<Float>, onChange: (Int) -> Unit) {
-    var v by remember { mutableFloatStateOf(value.toFloat()) }
-    Column {
-        Text("$label: ${v.toInt()}", fontSize = 13.sp)
-        Slider(value = v, onValueChange = { v = it; onChange(it.toInt()) }, valueRange = range)
-    }
-}
-
-@Composable
 private fun ChoiceChips(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEachIndexed { i, t ->
@@ -112,39 +103,20 @@ private fun ChoiceChips(options: List<String>, selected: Int, onSelect: (Int) ->
 }
 
 @Composable
-fun OverlayOptionsDialog(vm: NexoraViewModel, onDismiss: () -> Unit) {
+fun TempDialog(vm: NexoraViewModel, onDismiss: () -> Unit) {
     val p = vm.prefs
-    var show by remember { mutableStateOf(p.overlayShow) }
-    var lock by remember { mutableStateOf(p.overlayLock) }
-    var cpu by remember { mutableStateOf(p.showCpu) }
-    var ram by remember { mutableStateOf(p.showRam) }
-    var tmp by remember { mutableStateOf(p.showTemp) }
-    var bat by remember { mutableStateOf(p.showBatt) }
-    var clk by remember { mutableStateOf(p.showClock) }
-    var size by remember { mutableIntStateOf(p.overlaySize) }
     var limit by remember { mutableIntStateOf(p.tempLimit) }
     var cooler by remember { mutableStateOf(p.autoCooler) }
     val limits = listOf(0, 42, 44, 46)
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = NX.Card2,
-        title = { Text("Overlay & Suhu") },
+        title = { Text("Peringatan Suhu") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SwitchRow("Tampilkan overlay", show) { show = it; p.overlayShow = it }
-                SwitchRow("Kunci posisi (tidak bisa digeser)", lock) { lock = it; p.overlayLock = it }
-                Text("Ukuran teks", fontSize = 13.sp)
-                ChoiceChips(listOf("Kecil", "Sedang", "Besar"), size) { size = it; p.overlaySize = it }
-                SliderRow("Transparansi latar (%)", p.overlayOpacity, 30f..100f) { p.overlayOpacity = it }
-                Text("Metrik yang ditampilkan", fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
-                SwitchRow("CPU", cpu) { cpu = it; p.showCpu = it }
-                SwitchRow("RAM", ram) { ram = it; p.showRam = it }
-                SwitchRow("Suhu", tmp) { tmp = it; p.showTemp = it }
-                SwitchRow("Baterai", bat) { bat = it; p.showBatt = it }
-                SwitchRow("Jam", clk) { clk = it; p.showClock = it }
-                Text("Peringatan suhu", fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Batas suhu baterai", fontSize = 13.sp)
                 ChoiceChips(listOf("Mati", "42°C", "44°C", "46°C"), limits.indexOf(limit).coerceAtLeast(0)) { limit = limits[it]; p.tempLimit = limits[it] }
                 SwitchRow("Aktifkan Cooler Mode otomatis", cooler) { cooler = it; p.autoCooler = it }
-                Text("Overlay & pemantau game aktif selama Overlay FPS dinyalakan.", color = NX.Muted, fontSize = 11.sp)
+                Text("Berjalan lewat Pemantau Game (aktifkan di Monitor / Tools).", color = NX.Muted, fontSize = 11.sp)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Selesai") } }
@@ -218,7 +190,7 @@ fun ProfileDialog(vm: NexoraViewModel, app: AppEntry, onDismiss: () -> Unit) {
                     SwitchRow("Touch Optimizer", g.touch) { g = g.copy(touch = it) }
                     SwitchRow("Mode Fokus (bisukan notifikasi)", g.dnd) { g = g.copy(dnd = it) }
                 }
-                Text("Diterapkan otomatis saat game dibuka dan dikembalikan saat ditutup, selama Overlay FPS aktif.", color = NX.Muted, fontSize = 11.sp)
+                Text("Diterapkan otomatis saat game dibuka dan dikembalikan saat ditutup, selama Pemantau Game aktif (otomatis menyala saat game dibuka dari NEXORA).", color = NX.Muted, fontSize = 11.sp)
             }
         },
         confirmButton = {

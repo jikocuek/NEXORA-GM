@@ -42,8 +42,8 @@ fun HomeScreen(
             StatCard(Icons.Default.DeveloperBoard, "RAM", "${vm.ramPct}%", vm.ramHist, 0f, 100f, Modifier.weight(1f))
             StatCard(Icons.Default.Thermostat, "Suhu", "${vm.temp.toInt()}°C", vm.tempHist, 25f, 50f, Modifier.weight(1f))
         }
-        NavRow(Icons.Default.SportsEsports, "Game Launcher", "Buka game favoritmu dengan cepat") { onNav(1) }
-        NavRow(Icons.Default.BarChart, "FPS Monitor", "Pantau performa game secara real-time") { onNav(2) }
+        NavRow(Icons.Default.SportsEsports, "Game Space", "Buka game favoritmu dengan cepat") { onNav(1) }
+        NavRow(Icons.Default.BarChart, "Monitor", "Pantau CPU, RAM & suhu secara real-time") { onNav(2) }
         SectionHeader("Fitur Premium", "Lihat Semua") { onNav(3) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PremiumTile(Icons.Default.RocketLaunch, "Performance Mode", vm.perfMode, Modifier.weight(1f)) { vm.togglePerf() }
@@ -94,16 +94,18 @@ private fun HeroCard(vm: NexoraViewModel, onPermission: () -> Unit) {
         Column(Modifier.padding(20.dp)) {
             Row(Modifier.clickable(onClick = onPermission), verticalAlignment = Alignment.CenterVertically) {
                 val c = when {
-                    vm.shizukuGranted -> NX.Green
-                    vm.shizukuRunning -> NX.Orange
+                    vm.shizukuGranted && !vm.shizukuReconnecting -> NX.Green
+                    vm.shizukuGranted || vm.shizukuRunning || vm.shizukuSaved -> NX.Orange
                     else -> NX.Red
                 }
                 Box(Modifier.size(12.dp).clip(CircleShape).background(c))
                 Spacer(Modifier.width(10.dp))
                 Text(
                     when {
+                        vm.shizukuGranted && vm.shizukuReconnecting -> "Shizuku: menyambung ulang…"
                         vm.shizukuGranted -> "Shizuku Connected"
                         vm.shizukuRunning -> "Shizuku: Izin Diperlukan"
+                        vm.shizukuSaved -> "Shizuku tersimpan • menunggu aktif"
                         else -> "Shizuku Tidak Aktif"
                     },
                     fontWeight = FontWeight.Medium, fontSize = 14.sp

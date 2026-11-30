@@ -27,9 +27,14 @@ class Prefs(ctx: Context) {
     var autoBoost: Boolean
         get() = bool("autoBoost", true)
         set(v) = put("autoBoost", v)
-    var autoOverlay: Boolean
+    /** Pemantau game otomatis saat game dibuka dari NEXORA (kunci lama "autoOverlay" dipertahankan agar backup tetap cocok). */
+    var autoWatch: Boolean
         get() = bool("autoOverlay", false)
         set(v) = put("autoOverlay", v)
+    /** Shizuku pernah diizinkan -> status tersimpan, tidak perlu minta izin ulang. */
+    var shizukuSaved: Boolean
+        get() = bool("shizukuSaved", false)
+        set(v) = put("shizukuSaved", v)
     var permsGranted: Boolean
         get() = bool("permsGranted", false)
         set(v) = put("permsGranted", v)
@@ -49,17 +54,6 @@ class Prefs(ctx: Context) {
     private fun int(k: String, d: Int) = sp.getInt(k, d)
     private fun putI(k: String, v: Int) = sp.edit().putInt(k, v).apply()
 
-    var overlayOpacity: Int get() = int("ovOp", 85); set(v) = putI("ovOp", v)
-    var overlaySize: Int get() = int("ovSize", 1); set(v) = putI("ovSize", v)
-    var overlayShow: Boolean get() = bool("ovShow", true); set(v) = put("ovShow", v)
-    var overlayLock: Boolean get() = bool("ovLock", false); set(v) = put("ovLock", v)
-    var overlayX: Int get() = int("ovX", 24); set(v) = putI("ovX", v)
-    var overlayY: Int get() = int("ovY", 90); set(v) = putI("ovY", v)
-    var showCpu: Boolean get() = bool("mCpu", true); set(v) = put("mCpu", v)
-    var showTemp: Boolean get() = bool("mTemp", true); set(v) = put("mTemp", v)
-    var showRam: Boolean get() = bool("mRam", false); set(v) = put("mRam", v)
-    var showBatt: Boolean get() = bool("mBatt", false); set(v) = put("mBatt", v)
-    var showClock: Boolean get() = bool("mClock", false); set(v) = put("mClock", v)
     var tempLimit: Int get() = int("tempLimit", 0); set(v) = putI("tempLimit", v)
     var autoCooler: Boolean get() = bool("autoCooler", false); set(v) = put("autoCooler", v)
     var accent: Int get() = int("accent", 0); set(v) = putI("accent", v)
@@ -77,17 +71,10 @@ class Prefs(ctx: Context) {
         e.apply()
     }
 
-    /** Baris sesi: waktu|pkg|avg|min|max|low1|durasiDetik (terbaru di depan). */
-    fun sessions(): List<String> = (sp.getString("sessions", "") ?: "").lines().filter { it.isNotBlank() }
-
-    fun addSession(line: String) {
-        sp.edit().putString("sessions", (listOf(line) + sessions()).take(20).joinToString("\n")).apply()
-    }
-
     fun exportAll(): String {
         val o = JSONObject()
         for ((k, v) in sp.all) {
-            if (k == "permsGranted" || k == "sessions") continue
+            if (k == "permsGranted" || k == "sessions" || k == "shizukuSaved") continue
             val j = JSONObject()
             when (v) {
                 is Boolean -> j.put("t", "b").put("v", v)

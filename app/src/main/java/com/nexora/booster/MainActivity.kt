@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             NexoraTheme {
                 var tab by remember { mutableIntStateOf(0) }
-                var dialog by remember { mutableIntStateOf(0) } // 0 none, 1 settings, 2 pro, 3 whitelist, 4 overlay, 5 resolusi, 6 tampilan, 7 profil
+                var dialog by remember { mutableIntStateOf(0) } // 0 none, 1 settings, 2 pro, 3 whitelist, 4 suhu, 5 resolusi, 6 tampilan, 7 profil
                 var profileApp by remember { mutableStateOf<AppEntry?>(null) }
                 var splash by remember { mutableStateOf(true) }
                 val snack = remember { SnackbarHostState() }
@@ -160,12 +160,12 @@ class MainActivity : ComponentActivity() {
                         tab, { tab = it },
                         Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
                     )
-                    AnimatedVisibility(vm.busyLabel != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(250))) {
+                    AnimatedVisibility(vm.busyLabel != null && !splash, enter = fadeIn(tween(200)), exit = fadeOut(tween(250))) {
                         BusyOverlay(vm.busyLabel ?: "")
                     }
                     when (dialog) {
                         1 -> SettingsDialog(vm, onWhitelist = { dialog = 3 }, onOpen = { dialog = it }, onDismiss = { dialog = 0 })
-                        4 -> OverlayOptionsDialog(vm) { dialog = 0 }
+                        4 -> TempDialog(vm) { dialog = 0 }
                         5 -> ResolutionDialog(vm) { dialog = 0 }
                         6 -> AppearanceDialog(
                             vm,
@@ -200,7 +200,7 @@ class MainActivity : ComponentActivity() {
     private fun onPermissionClick() {
         vm.refreshPermissions()
         when {
-            !vm.shizukuRunning -> openShizuku()
+            !vm.shizukuRunning -> openShizuku() // izin sudah tersimpan di Shizuku; cukup nyalakan, NEXORA tersambung otomatis
             !vm.shizukuGranted -> try {
                 Shizuku.requestPermission(REQ)
             } catch (t: Throwable) {
@@ -296,11 +296,6 @@ private fun Loader(size: androidx.compose.ui.unit.Dp, content: @Composable BoxSc
 
 @Composable
 private fun Splash() {
-    val t = rememberInfiniteTransition(label = "splash")
-    val pulse by t.animateFloat(
-        0.94f, 1.05f,
-        infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse"
-    )
     Box(
         Modifier.fillMaxSize().background(Color(0xFF08040F))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
@@ -314,7 +309,7 @@ private fun Splash() {
             Loader(140.dp) {
                 Image(
                     painterResource(R.drawable.nexora_avatar), null,
-                    Modifier.size(104.dp).scale(pulse).clip(CircleShape)
+                    Modifier.size(104.dp).clip(CircleShape)
                 )
             }
             Spacer(Modifier.height(26.dp))
