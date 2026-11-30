@@ -111,7 +111,7 @@ object FpsProbe {
         return fpsFrom("gfx:$pkg", ts)
     }
 
-    fun sampleFps(pkg: String): Int? {
+    private fun latencyFps(pkg: String): Int? {
         if (cachedPkg != pkg) {
             cachedPkg = pkg
             layers = emptyList()
@@ -140,5 +140,108 @@ object FpsProbe {
         status = if (layers.isEmpty()) "Layer game belum ditemukan untuk $pkg" else "Layer ditemukan tapi data frame kosong"
         layers = emptyList()
         return null
+    }
+
+    // ---- TimeStats SurfaceFlinger: jalur yang masih bekerja di Android 14+ ----
+    private var tsEnabled = false
+    private val tsPrev = HashMap<String, Pair<Long, Long>>()
+
+    /** Mengembalikan FPS, -1 = baru sampel pertama (menunggu), null = tidak ada data. */
+    private fun timeStatsFps(pkg: String): Int? {
+        if (!tsEnabled) {
+            Shell.execBlocking("dumpsys SurfaceFlinger --timestats -enable")
+            tsEnabled = true
+        }
+        val out = Shell.execBlocking("dumpsys SurfaceFlinger --timestats -dump").out
+        val now = System.nanoTime()
+        var name: String? = null
+        var owner: String? = null
+        val cur = HashMap<String, Long>()
+        for (raw in out.lines()) {
+            val l = raw.trim()
+            when {
+                l.startsWith("layerName") -> { name = l.substringAfter("=").trim(); owner = null }
+                l.startsWith("packageName") -> owner = l.substringAfter("=").trim()
+                l.startsWith("totalFrames") -> {
+                    val n = name
+                    if (n != null && (n.contains(pkg) || owner == pkg)) {
+                        l.substringAfter("=").trim().toLongOrNull()?.let { cur[n] = it }
+                    }
+                }
+            }
+        }
+        if (cur.isEmpty()) return null
+        var best: Int? = null
+        for ((k, frames) in cur) {
+            val prev = tsPrev.put(k, frames to now)
+            if (prev != null) {
+                val dt = (now - prev.second) / 1e9
+                if (dt > 0.2) {
+                    val f = ((frames - prev.first) / dt).toInt().coerceIn(0, 240)
+                    if (best == null || f > best) best = f
+                }
+            }
+        }
+        return best ?: -1
+    }
+
+    private var preferred = -1
+    private var methodPkg: String? = null
+    private val methodNames = listOf("TimeStats", "SurfaceFlinger latency", "gfxinfo")
+
+    /** Coba beberapa metode berurutan; metode yang berhasil diingat sebagai prioritas. */
+    fun sampleFps(pkg: String): Int? {
+        if (methodPkg != pkg) {
+            methodPkg = pkg
+            tsPrev.clear()
+            preferred = -1
+        }
+        val order = (listOf(preferred) + listOf(0, 1, 2)).filter { it >= 0 }.distinct()
+        for (m in order) {
+            val r = when (m) {
+                0 -> timeStatsFps(pkg)
+                1 -> latencyFps(pkg)
+                else -> gfxFps(pkg)
+            }
+            if (m == 0 && r == -1) {
+                status = "TimeStats: mengukur… (tunggu 1-2 detik)"
+                return null
+            }
+            if (r != null && r >= 0) {
+                preferred = m
+                status = "${methodNames[m]} • $pkg"
+                return r
+            }
+        }
+        status = "Tidak ada data frame untuk $pkg — tekan Diagnosa FPS di Monitor"
+        return null
+    }
+
+    /** Laporan mentah untuk mencari penyebab FPS tidak terbaca (dijalankan dari tombol Diagnosa FPS). */
+    fun diagnose(target: String?): String {
+        val sb = StringBuilder()
+        fun sec(title: String, cmd: String, lines: Int) {
+            val o = Shell.execBlocking(cmd)
+            sb.append("== ").append(title).append(" (kode ").append(o.code).append(")\n")
+                .append(o.out.lines().take(lines).joinToString("\n").take(900)).append("\n\n")
+        }
+        sec("Perangkat", "id; getprop ro.build.version.release; getprop ro.build.version.sdk; getprop ro.product.manufacturer", 6)
+        sb.append("Foreground: ").append(foregroundPackage() ?: "TIDAK TERBACA").append("\n")
+        sb.append("Target game: ").append(target ?: "belum ada").append("\n\n")
+        if (target == null) {
+            sec("Activity mentah", "dumpsys activity activities | grep -E 'ResumedActivity' | head -n 3", 3)
+            return sb.append("Buka game dengan overlay aktif, lalu jalankan diagnosa lagi.").toString()
+        }
+        sec("Layer SurfaceFlinger", "dumpsys SurfaceFlinger --list | grep -F '$target' | head -n 6", 6)
+        val layer = Shell.execBlocking("dumpsys SurfaceFlinger --list | grep -F '$target' | head -n 1").out.trim()
+        if (layer.isNotEmpty()) {
+            val safe = layer.replace("'", "'\\''")
+            sec("--latency", "dumpsys SurfaceFlinger --latency '$safe' | head -n 6", 6)
+        }
+        Shell.execBlocking("dumpsys SurfaceFlinger --timestats -enable")
+        sec("timestats", "dumpsys SurfaceFlinger --timestats -dump | grep -E -A4 'layerName.*$target'", 10)
+        sec("gfxinfo", "dumpsys gfxinfo $target | grep -E 'Total frames|Janky' | head -n 3", 3)
+        sb.append("Status terakhir: ").append(status)
+        return sb.toString()
     }
 }

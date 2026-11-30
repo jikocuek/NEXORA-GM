@@ -18,6 +18,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.foundation.verticalScroll as vScroll
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26,6 +35,9 @@ import java.util.Locale
 fun MonitorScreen(vm: NexoraViewModel) {
     val running by OverlayService.running.collectAsState()
     val r by OverlayService.reading.collectAsState()
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    var diag by remember { mutableStateOf<String?>(null) }
     val gameName = vm.apps.firstOrNull { it.pkg == r.pkg }?.label ?: r.pkg
 
     Column(
@@ -68,6 +80,16 @@ fun MonitorScreen(vm: NexoraViewModel) {
                         .clickable { vm.toggleOverlay() }.padding(vertical = 13.dp),
                     contentAlignment = Alignment.Center
                 ) { Text(if (running) "Matikan Overlay FPS" else "Aktifkan Overlay FPS", fontWeight = FontWeight.SemiBold) }
+                if (vm.shizukuGranted) {
+                    Text(
+                        "Diagnosa FPS", color = NX.PurpleLight, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).clickable {
+                            val target = r.pkg.ifEmpty { vm.prefs.lastGame }
+                            diag = "Menjalankan diagnosa…"
+                            scope.launch { diag = withContext(Dispatchers.IO) { FpsProbe.diagnose(target) } }
+                        }.padding(8.dp)
+                    )
+                }
             }
         }
 
@@ -84,6 +106,26 @@ fun MonitorScreen(vm: NexoraViewModel) {
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+    diag?.let { text ->
+        AlertDialog(
+            onDismissRequest = { diag = null }, containerColor = NX.Card2,
+            title = { Text("Diagnosa FPS") },
+            text = {
+                SelectionContainer {
+                    Text(text, fontSize = 11.sp, lineHeight = 15.sp, fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.heightIn(max = 420.dp).vScroll(rememberScrollState()))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("fps-diag", text))
+                    vm.toast = "Hasil diagnosa disalin"
+                    diag = null
+                }) { Text("Salin") }
+            },
+            dismissButton = { TextButton(onClick = { diag = null }) { Text("Tutup") } }
+        )
     }
 }
 
