@@ -41,3 +41,7 @@ Push folder ini ke repo -> tab Actions -> "Build NEXORA APK" -> unduh artifact N
 ## Catatan v2.6.1
 - Game Space ditata ulang seperti referensi: bar atas (baterai, jam, CPU/RAM/suhu, mode), daftar game di kiri, game terpilih + tombol MULAI besar, panel musik di kanan.
 - Intro loading terowongan hyperspace neon (juga dipakai di loading pertama aplikasi).
+
+## Catatan v2.6.3
+- Musik kini scrape langsung ke YouTube Music (InnerTube) di dalam app: tanpa server, langsung jalan. Server /backend jadi opsional.
+- Loading ala video: terowongan neon -> kilat -> wordmark GAME SPACE.

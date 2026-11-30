@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -64,9 +65,97 @@ object MusicApi {
         }.filter { it.id.isNotBlank() }
     }
 
-    suspend fun search(base: String, q: String) = tracks(get(base, "/api/search", q))
-    suspend fun home(base: String) = tracks(get(base, "/api/home", null))
+    // ── Metode scrape: langsung ke InnerTube YouTube Music (sama seperti ytmusic-api), tanpa server ──
+    private fun ytCtx() = JSONObject().put(
+        "client", JSONObject().put("clientName", "WEB_REMIX").put("clientVersion", "1.20250310.01.00").put("hl", "en").put("gl", "ID")
+    )
+
+    private suspend fun ytPost(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
+        val c = URL("https://music.youtube.com/youtubei/v1/$path?prettyPrint=false").openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.connectTimeout = 10_000
+            c.readTimeout = 20_000
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("Origin", "https://music.youtube.com")
+            c.setRequestProperty("Referer", "https://music.youtube.com/")
+            c.setRequestProperty("Accept-Language", "id-ID,id;q=0.9,en;q=0.8")
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36")
+            c.outputStream.use { it.write(body.put("context", ytCtx()).toString().toByteArray()) }
+            val code = c.responseCode
+            val txt = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code !in 200..299) throw IOException("YT Music error $code")
+            JSONObject(txt)
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun collect(o: Any?, key: String, out: MutableList<JSONObject>) {
+        when (o) {
+            is JSONObject -> {
+                val ks = o.keys()
+                while (ks.hasNext()) {
+                    val k = ks.next()
+                    val v = o.opt(k)
+                    if (k == key && v is JSONObject) out.add(v) else collect(v, key, out)
+                }
+            }
+            is JSONArray -> for (i in 0 until o.length()) collect(o.opt(i), key, out)
+        }
+    }
+
+    private fun seconds(s: String): Int {
+        val p = s.split(":").mapNotNull { it.toIntOrNull() }
+        return when (p.size) { 2 -> p[0] * 60 + p[1]; 3 -> p[0] * 3600 + p[1] * 60 + p[2]; else -> 0 }
+    }
+
+    private fun parseItem(r: JSONObject): Track? {
+        val id = r.optJSONObject("playlistItemData")?.optString("videoId").orEmpty()
+        if (id.isBlank()) return null // artis/album/playlist tidak punya videoId
+        val cols = r.optJSONArray("flexColumns") ?: return null
+        fun runs(i: Int): List<String> {
+            val a = cols.optJSONObject(i)?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                ?.optJSONObject("text")?.optJSONArray("runs") ?: return emptyList()
+            return (0 until a.length()).map { a.optJSONObject(it)?.optString("text").orEmpty() }
+        }
+        val title = runs(0).joinToString("")
+        if (title.isBlank()) return null
+        val parts = runs(1).map { it.trim() }.filter { it.isNotEmpty() && it != "•" }
+        val artist = parts.firstOrNull { it != "Song" && it != "Video" && it != "Lagu" }.orEmpty()
+        val dur = parts.lastOrNull()?.let { seconds(it) } ?: 0
+        val th = r.optJSONObject("thumbnail")?.optJSONObject("musicThumbnailRenderer")?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+        var url = th?.optJSONObject(th.length() - 1)?.optString("url").orEmpty()
+        if (url.contains("=w")) url = url.replace(Regex("=w\\d+-h\\d+.*$"), "=w256-h256-l90-rj")
+        return Track(id, title, artist, url, dur)
+    }
+
+    private suspend fun scrapeSearch(q: String): List<Track> {
+        val res = ytPost("search", JSONObject().put("query", q))
+        val items = mutableListOf<JSONObject>()
+        collect(res, "musicResponsiveListItemRenderer", items)
+        return items.mapNotNull { parseItem(it) }.distinctBy { it.id }.take(30)
+    }
+
+    private suspend fun scrapeSuggest(q: String): List<String> {
+        val res = ytPost("music/get_search_suggestions", JSONObject().put("input", q))
+        val items = mutableListOf<JSONObject>()
+        collect(res, "searchSuggestionRenderer", items)
+        return items.mapNotNull {
+            it.optJSONObject("navigationEndpoint")?.optJSONObject("searchEndpoint")?.optString("query")?.takeIf { s -> s.isNotBlank() }
+        }.distinct().take(8)
+    }
+
+    /** base kosong = scrape langsung; base diisi = pakai backend /backend (opsional). */
+    suspend fun search(base: String, q: String): List<Track> =
+        if (base.isBlank()) scrapeSearch(q) else tracks(get(base, "/api/search", q))
+
+    suspend fun home(base: String): List<Track> =
+        if (base.isBlank()) scrapeSearch("lagu populer indonesia") else tracks(get(base, "/api/home", null))
+
     suspend fun suggest(base: String, q: String): List<String> {
+        if (base.isBlank()) return scrapeSuggest(q)
         val a = get(base, "/api/suggest", q).optJSONArray("items") ?: return emptyList()
         return (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }
     }

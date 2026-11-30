@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
@@ -186,7 +189,7 @@ fun TunnelCanvas(modifier: Modifier = Modifier) {
         List(80) { Triple(rnd.nextFloat() * 2f * PI.toFloat(), rnd.nextFloat(), Neon[rnd.nextInt(Neon.size)]) }
     }
     val tr = rememberInfiniteTransition(label = "tunnel")
-    val t = tr.animateFloat(0f, 1f, infiniteRepeatable(tween(1500, easing = LinearEasing)), label = "tt")
+    val t = tr.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "tt")
     Canvas(modifier) {
         val w = size.width
         val h = size.height
@@ -219,26 +222,49 @@ fun TunnelCanvas(modifier: Modifier = Modifier) {
     }
 }
 
-/** Layar loading Game Space: terowongan neon + judul + progress. Memblokir sentuhan selama tampil. */
+/** Intro ala video: terowongan neon -> kilat putih -> logo + wordmark "GAME SPACE" dengan kilau bergerak. */
 @Composable
 fun TunnelLoading(modifier: Modifier = Modifier) {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, tween(1800, easing = FastOutSlowInEasing)) }
+    val p = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { p.animateTo(1f, tween(2600, easing = LinearEasing)) }
+    val v = p.value
+    val tunnel = if (v < 0.36f) 1f else (1f - (v - 0.36f) / 0.1f).coerceIn(0f, 1f)
+    val flash = when {
+        v < 0.30f -> 0f
+        v < 0.38f -> (v - 0.30f) / 0.08f
+        v < 0.52f -> 1f - (v - 0.38f) / 0.14f
+        else -> 0f
+    }.coerceIn(0f, 1f)
+    val txt = ((v - 0.46f) / 0.18f).coerceIn(0f, 1f)
+    val sweep = -0.3f + 1.6f * ((v - 0.52f) / 0.4f).coerceIn(0f, 1f)
+    val dim = Color(0xFF6F6A8C)
     Box(
         modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center
     ) {
-        TunnelCanvas(Modifier.fillMaxSize())
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("NEXORA", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 8.sp, color = Color.White)
-            Text("GAME SPACE", fontSize = 12.sp, letterSpacing = 6.sp, color = NX.PurpleLight)
+        if (tunnel > 0f) TunnelCanvas(Modifier.fillMaxSize().alpha(tunnel))
+        Column(Modifier.alpha(txt), horizontalAlignment = Alignment.CenterHorizontally) {
+            NLogo(Modifier.size(38.dp))
             Spacer(Modifier.height(10.dp))
-            Box(Modifier.width(200.dp).height(3.dp).clip(CircleShape).background(Color(0x33FFFFFF))) {
-                Box(
-                    Modifier.fillMaxWidth(progress.value).fillMaxHeight()
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF2BD9FF), Color(0xFFFF3DB8))))
+            Text(
+                "GAME SPACE",
+                style = TextStyle(
+                    brush = Brush.horizontalGradient(
+                        0f to dim,
+                        (sweep - 0.18f).coerceIn(0f, 1f) to dim,
+                        sweep.coerceIn(0f, 1f) to Color.White,
+                        (sweep + 0.18f).coerceIn(0f, 1f) to dim,
+                        1f to dim
+                    ),
+                    fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (16f - 6f * txt).sp
                 )
-            }
+            )
+            Spacer(Modifier.height(8.dp))
+            Box(
+                Modifier.width((220f * txt).dp).height(2.dp)
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF2BD9FF), Color(0xFFFF3DB8), Color.Transparent)))
+            )
         }
+        if (flash > 0f) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flash)))
     }
 }

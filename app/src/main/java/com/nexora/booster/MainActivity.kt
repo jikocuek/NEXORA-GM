@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
                 val snack = remember { SnackbarHostState() }
 
                 LaunchedEffect(Unit) {
-                    delay(2300)
+                    delay(2700)
                     splash = false
                 }
                 LaunchedEffect(vm.toast) {
@@ -304,42 +304,7 @@ private fun Loader(size: androidx.compose.ui.unit.Dp, content: @Composable BoxSc
 
 @Composable
 private fun Splash() {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, tween(2000, easing = FastOutSlowInEasing)) }
-    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
-        0.92f, 1.08f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p"
-    )
-    Box(
-        Modifier.fillMaxSize().background(Color(0xFF08040F))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
-        contentAlignment = Alignment.Center
-    ) {
-        TunnelCanvas(Modifier.fillMaxSize())
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
-                OrbitRings(Modifier.fillMaxSize())
-                NLogo(Modifier.size(72.dp).scale(pulse))
-            }
-            Spacer(Modifier.height(22.dp))
-            Text("NEXORA", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 8.sp, color = Color.White)
-            Spacer(Modifier.height(14.dp))
-            Box(Modifier.width(190.dp).height(4.dp).clip(CircleShape).background(Color(0x22FFFFFF))) {
-                Box(
-                    Modifier.fillMaxWidth(progress.value).fillMaxHeight()
-                        .background(Brush.horizontalGradient(listOf(NX.Purple, NX.Pink)))
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                when {
-                    progress.value < 0.35f -> "Menyiapkan performa…"
-                    progress.value < 0.70f -> "Memuat Game Space…"
-                    else -> "Hampir siap…"
-                },
-                color = NX.Muted, fontSize = 13.sp
-            )
-        }
-    }
+    TunnelLoading()
 }
 
 @Composable

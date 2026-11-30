@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -46,6 +47,10 @@ import kotlinx.coroutines.delay
 
 private val Ink = Color(0xFF140B2B)
 private val PanelBg = Color(0x99140D28)
+private val HexShape = GenericShape { s, _ ->
+    moveTo(s.width * 0.25f, 0f); lineTo(s.width * 0.75f, 0f); lineTo(s.width, s.height * 0.5f)
+    lineTo(s.width * 0.75f, s.height); lineTo(s.width * 0.25f, s.height); lineTo(0f, s.height * 0.5f); close()
+}
 
 /**
  * Game Space layar penuh mode landscape ala Xarena:
@@ -66,7 +71,7 @@ fun GameSpaceScreen(vm: NexoraViewModel, onExit: () -> Unit, onProfile: (AppEntr
     }
 
     var intro by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) { delay(1900); intro = false }
+    LaunchedEffect(Unit) { delay(2700); intro = false }
 
     Box(Modifier.fillMaxSize()) {
         SpaceBackground(Modifier.fillMaxSize())
@@ -157,7 +162,11 @@ private fun GameArea(vm: NexoraViewModel, onProfile: (AppEntry) -> Unit, modifie
     val sel = list.firstOrNull { it.pkg == selPkg } ?: list.firstOrNull()
 
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.width(150.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            Modifier.width(160.dp).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(PanelBg)
+                .border(1.dp, NX.Border, RoundedCornerShape(20.dp)).padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TabPill("Game", tab == 0) { tab = 0 }
                 TabPill("Semua", tab == 1) { tab = 1 }
@@ -219,7 +228,7 @@ private fun Hero(vm: NexoraViewModel, app: AppEntry, last: Boolean, onProfile: (
     val fav = app.pkg in vm.favorites
     val hasProfile = app.pkg in vm.profilePkgs
     Box(Modifier.fillMaxSize()) {
-        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center).padding(bottom = 28.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(contentAlignment = Alignment.Center) {
                 Box(Modifier.size(150.dp).background(Brush.radialGradient(listOf(NX.Purple.copy(alpha = 0.45f), Color.Transparent)), CircleShape))
                 GsIcon(app, 96.dp)
@@ -247,7 +256,7 @@ private fun Hero(vm: NexoraViewModel, app: AppEntry, last: Boolean, onProfile: (
         ) {
             Text("MULAI", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 2.sp)
             Spacer(Modifier.width(14.dp))
-            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x55000000)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(36.dp).clip(HexShape).background(Color(0x66000000)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.ChevronRight, null, tint = Color.White)
             }
         }
@@ -340,10 +349,10 @@ private fun MusicPanel(vm: NexoraViewModel, modifier: Modifier) {
     var status by remember { mutableIntStateOf(1) } // 0 ok, 1 memuat, 2 gagal, 3 server belum diatur
     var errMsg by remember { mutableStateOf("") }
     var showServer by remember { mutableStateOf(false) }
+    var retry by remember { mutableIntStateOf(0) }
 
     // pencarian real-time (debounce) / daftar awal saat kolom kosong
-    LaunchedEffect(query, server) {
-        if (server.isBlank()) { status = 3; return@LaunchedEffect }
+    LaunchedEffect(query, server, retry) {
         status = 1
         if (query.isNotBlank()) delay(450)
         try {
@@ -359,7 +368,7 @@ private fun MusicPanel(vm: NexoraViewModel, modifier: Modifier) {
     // saran pencarian
     LaunchedEffect(query, server) {
         suggestions = emptyList()
-        if (query.isBlank() || server.isBlank()) return@LaunchedEffect
+        if (query.isBlank()) return@LaunchedEffect
         delay(250)
         try {
             suggestions = MusicApi.suggest(server, query.trim())
@@ -414,7 +423,7 @@ private fun MusicPanel(vm: NexoraViewModel, modifier: Modifier) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 status == 3 -> InfoState("Server musik belum diatur", "Atur server") { showServer = true }
-                status == 2 && results.isEmpty() -> InfoState("Gagal: $errMsg", "Atur server") { showServer = true }
+                status == 2 && results.isEmpty() -> InfoState("Gagal: $errMsg", "Coba lagi") { retry++ }
                 status == 1 && results.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(28.dp), color = NX.Purple, strokeWidth = 3.dp)
                 }
@@ -480,10 +489,10 @@ private fun ServerDialog(current: String, onSave: (String) -> Unit, onDismiss: (
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = NX.Card2,
-        title = { Text("Server musik", fontWeight = FontWeight.Bold) },
+        title = { Text("Server musik (opsional)", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Tempel URL backend ytmusic-api (folder backend/ di-deploy ke Vercel).", color = NX.Muted, fontSize = 12.sp)
+                Text("Opsional. Kosongkan = scrape langsung ke YouTube Music (tanpa server). Isi URL backend/ jika ingin pakai server sendiri.", color = NX.Muted, fontSize = 12.sp)
                 OutlinedTextField(
                     value = text, onValueChange = { text = it }, singleLine = true,
                     placeholder = { Text("https://nama-kamu.vercel.app") },
