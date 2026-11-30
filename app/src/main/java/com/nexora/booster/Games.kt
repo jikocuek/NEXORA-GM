@@ -40,8 +40,10 @@ fun GamesScreen(vm: NexoraViewModel, onProfile: (AppEntry) -> Unit = {}) {
     var tab by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
 
-    val base = if (tab == 0) vm.apps.filter { it.isGame || it.pkg in vm.favorites } else vm.apps
-    val list = base.filter { query.isBlank() || it.label.contains(query, ignoreCase = true) }
+    val list = remember(vm.apps, vm.favorites, tab, query) {
+        val base = if (tab == 0) vm.apps.filter { it.isGame || it.pkg in vm.favorites } else vm.apps
+        base.filter { query.isBlank() || it.label.contains(query, ignoreCase = true) }
+    }
     val last = vm.apps.firstOrNull { it.pkg == vm.prefs.lastGame }
     val full = GridItemSpan(3)
 
@@ -171,7 +173,7 @@ private fun AppIcon(app: AppEntry, size: Dp, radius: Dp) {
 
 @Composable
 private fun LastPlayedCard(vm: NexoraViewModel, app: AppEntry) {
-    val hasProfile = vm.prefs.profile(app.pkg) != null
+    val hasProfile = app.pkg in vm.profilePkgs
     GlassCard(Modifier.fillMaxWidth(), radius = 30.dp, border = NX.Purple) {
         Box(
             Modifier.matchParentSize().background(
@@ -220,7 +222,7 @@ private fun LastPlayedCard(vm: NexoraViewModel, app: AppEntry) {
 @Composable
 private fun GameTile(vm: NexoraViewModel, app: AppEntry, onProfile: (AppEntry) -> Unit, modifier: Modifier) {
     val fav = app.pkg in vm.favorites
-    val hasProfile = vm.prefs.profile(app.pkg) != null
+    val hasProfile = app.pkg in vm.profilePkgs
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val sc by animateFloatAsState(if (pressed) 0.95f else 1f, spring(), label = "tileScale")

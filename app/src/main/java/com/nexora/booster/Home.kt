@@ -156,32 +156,28 @@ private fun StatCard(
 
 @Composable
 private fun NavRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth(), radius = 22.dp, onClick = onClick) {
+    GlassCard(Modifier.fillMaxWidth(), radius = 24.dp, onClick = onClick) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0x66A78BFF)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color(0xFFE9E2FF), modifier = Modifier.size(30.dp))
-            }
+            IconBadge(icon, NX.Purple, 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(sub, color = NX.Muted, fontSize = 13.sp)
             }
-            Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0x66A78BFF)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.ChevronRight, null, tint = Color.White)
-            }
+            Icon(Icons.Default.ChevronRight, null, tint = NX.Muted)
         }
     }
 }
 
 @Composable
 private fun PremiumTile(icon: ImageVector, title: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    GlassCard(modifier.height(104.dp), radius = 18.dp, onClick = onClick, border = if (active) NX.Purple else NX.Border) {
+    GlassCard(modifier.height(108.dp), radius = 20.dp, onClick = onClick, border = if (active) NX.Purple else NX.Border) {
         Column(
             Modifier.fillMaxSize().padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(icon, null, tint = if (active) NX.Purple else Color(0xFFE0E0EE), modifier = Modifier.size(28.dp))
+            IconBadge(icon, if (active) NX.Green else NX.Purple, 42.dp)
             Spacer(Modifier.height(8.dp))
             Text(
                 title, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 15.sp,

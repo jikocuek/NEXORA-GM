@@ -37,6 +37,7 @@ fun ToolsScreen(vm: NexoraViewModel, onWhitelist: () -> Unit, onPermission: () -
         Tool(Icons.Default.Layers, "Pemantau Game", "Profil game otomatis & peringatan suhu di latar", watching) { vm.toggleWatcher() },
         Tool(Icons.Default.Thermostat, "Peringatan Suhu", "Atur batas suhu & Cooler Mode otomatis", false) { onOpen(4) },
         Tool(Icons.Default.AspectRatio, "Resolusi Layar", "Turunkan resolusi untuk game lebih ringan", vm.resScale < 100) { onOpen(5) },
+        Tool(Icons.Default.PhoneAndroid, "DPI Layar", "Ubah ukuran tampilan, langsung real-time", vm.dpi?.let { it.current != it.physical } == true) { onOpen(8) },
         Tool(Icons.Default.Palette, "Tampilan & Backup", "Warna aksen, background, backup", false) { onOpen(6) },
         Tool(Icons.Default.Shield, "Pengecualian", "Aplikasi yang tidak boleh dihentikan", false) { onWhitelist() },
         Tool(Icons.Default.VerifiedUser, "Permission", "Aktifkan semua izin lewat Shizuku", vm.allPermissionsOk) { onPermission() },
@@ -61,15 +62,14 @@ fun ToolsScreen(vm: NexoraViewModel, onWhitelist: () -> Unit, onPermission: () -
 
 @Composable
 private fun ToolCard(t: Tool, modifier: Modifier) {
-    val borderC by animateColorAsState(if (t.active) NX.Purple else NX.Border, tween(300), label = "b")
-    val iconC by animateColorAsState(if (t.active) NX.Purple else NX.PurpleLight, tween(300), label = "i")
+    val borderC by animateColorAsState(if (t.active) NX.Purple else NX.Border, tween(250), label = "b")
     GlassCard(
-        modifier.heightIn(min = 130.dp), radius = 20.dp, onClick = t.onClick,
+        modifier.heightIn(min = 132.dp), radius = 22.dp, onClick = t.onClick,
         border = borderC
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(t.icon, null, tint = iconC, modifier = Modifier.size(26.dp))
+                IconBadge(t.icon, if (t.active) NX.Green else NX.Purple, 42.dp)
                 Spacer(Modifier.weight(1f))
                 if (t.active) Text("ON", color = NX.Green, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }

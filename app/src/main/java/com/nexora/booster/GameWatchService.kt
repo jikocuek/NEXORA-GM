@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.PowerManager
 import android.os.IBinder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -106,10 +107,16 @@ class GameWatchService : Service() {
         var profile: GameProfile? = null
         var saved: Saved? = null
         var lastAlert = 0L
+        val pm = getSystemService(PowerManager::class.java)
         while (currentCoroutineContext().isActive) {
+            // Hemat baterai & CPU: layar mati -> tidak perlu memeriksa apa pun.
+            if (!pm.isInteractive) {
+                delay(10_000)
+                continue
+            }
             try {
                 // Shizuku sempat putus / belum siap -> p == null, layanan tetap hidup dan mencoba lagi.
-                val p = Foreground.pkg()
+                val p = if (prefs.profilePkgs().isNotEmpty()) Foreground.pkg() else null
                 if (p != null && p != packageName && p != profPkg) {
                     val old = profile
                     val os = saved
@@ -134,7 +141,7 @@ class GameWatchService : Service() {
             } catch (t: Throwable) {
                 // jangan sampai pemantau berhenti hanya karena satu siklus gagal
             }
-            delay(2000)
+            delay(3000)
         }
     }
 

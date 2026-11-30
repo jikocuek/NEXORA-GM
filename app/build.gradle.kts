@@ -12,8 +12,15 @@ android {
         applicationId = "com.nexora.booster"
         minSdk = 33
         targetSdk = 35
-        versionCode = 8
-        versionName = "2.3.1"
+        versionCode = 9
+        versionName = "2.4.0"
+    }
+
+    buildTypes {
+        debug {
+            // APK dari workflow memakai build debug; matikan flag debuggable agar jauh lebih mulus (tanpa overhead debug ART).
+            isDebuggable = false
+        }
     }
 
     buildFeatures { compose = true }

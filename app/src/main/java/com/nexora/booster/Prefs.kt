@@ -56,6 +56,7 @@ class Prefs(ctx: Context) {
 
     var tempLimit: Int get() = int("tempLimit", 0); set(v) = putI("tempLimit", v)
     var autoCooler: Boolean get() = bool("autoCooler", false); set(v) = put("autoCooler", v)
+    var soundOn: Boolean get() = bool("soundOn", true); set(v) = put("soundOn", v)
     var accent: Int get() = int("accent", 0); set(v) = putI("accent", v)
     var resScale: Int get() = int("resScale", 100); set(v) = putI("resScale", v)
 
@@ -63,6 +64,8 @@ class Prefs(ctx: Context) {
         val f = it.split(",")
         if (f.size < 4) null else GameProfile(f[0] == "1", f[1] == "1", f[2] == "1", f[3] == "1")
     }
+
+    fun profilePkgs(): Set<String> = sp.all.keys.filter { it.startsWith("prof_") }.map { it.removePrefix("prof_") }.toSet()
 
     fun setProfile(pkg: String, g: GameProfile?) {
         val e = sp.edit()

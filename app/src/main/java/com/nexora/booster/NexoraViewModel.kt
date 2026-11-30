@@ -71,10 +71,40 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
     var whitelist by mutableStateOf(prefs.whitelist)
 
     var resScale by mutableIntStateOf(prefs.resScale)
+    var soundOn by mutableStateOf(prefs.soundOn)
+    var profilePkgs by mutableStateOf(prefs.profilePkgs())
+    var perfReport by mutableStateOf<List<Optimizer.PerfCheck>?>(null)
+    var dpi by mutableStateOf<Optimizer.DpiInfo?>(null)
+
+    fun refreshProfiles() { profilePkgs = prefs.profilePkgs() }
+
+    fun updateSound(on: Boolean) { soundOn = on; prefs.soundOn = on }
+
+    fun loadDpi() {
+        viewModelScope.launch { if (shizukuGranted) dpi = Optimizer.dpiInfo() }
+    }
+
+    /** Terapkan DPI langsung (real-time), tanpa dialog konfirmasi. */
+    fun applyDpi(value: Int) {
+        if (!shizukuGranted) return
+        viewModelScope.launch {
+            if (Optimizer.setDpi(value)) dpi = dpi?.copy(current = value) ?: Optimizer.dpiInfo()
+        }
+    }
+
+    fun resetDpi() {
+        if (!requireShizuku()) return
+        viewModelScope.launch {
+            Optimizer.resetDpi()
+            resScale = 100; prefs.resScale = 100
+            dpi = Optimizer.dpiInfo()
+            toast = "DPI dikembalikan ke bawaan"
+        }
+    }
 
     fun reloadFromPrefs() {
         perfMode = prefs.perfMode; coolerMode = prefs.coolerMode; touchMode = prefs.touchMode; dndMode = prefs.dndMode
-        autoBoost = prefs.autoBoost; autoWatch = prefs.autoWatch
+        autoBoost = prefs.autoBoost; autoWatch = prefs.autoWatch; soundOn = prefs.soundOn; refreshProfiles()
         favorites = prefs.favorites; whitelist = prefs.whitelist; resScale = prefs.resScale
         NX.setAccent(prefs.accent)
     }
@@ -86,6 +116,7 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
             if (ok) {
                 resScale = scale
                 prefs.resScale = scale
+                dpi = Optimizer.dpiInfo()
             }
             toast = if (!ok) "Gagal mengubah resolusi" else if (scale >= 100) "Resolusi dikembalikan ke default" else "Resolusi diturunkan ke $scale%"
         }
@@ -185,13 +216,14 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
                     cpu = c
                     cpuHist.push(c.toFloat())
                 }
+                if (dpi == null) dpi = Optimizer.dpiInfo()
                 if (!prefs.permsGranted) {
                     Optimizer.grantSelf(ctx)
                     prefs.permsGranted = true
                     refreshPermissions()
                 }
             }
-            delay(2000)
+            delay(3000)
         }
     }
 
@@ -289,7 +321,13 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
             val (ok, total) = Optimizer.setPerformance(ctx, on, prefs.lastGame)
             perfMode = on
             prefs.perfMode = on
-            toast = if (on) "Performance Mode aktif ($ok/$total optimasi diterapkan)" else "Performance Mode dimatikan"
+            if (on) {
+                val report = Optimizer.verifyPerformance(ctx)
+                perfReport = report
+                toast = "Performance Mode aktif • ${report.count { it.ok }}/${report.size} terverifikasi"
+            } else {
+                toast = "Performance Mode dimatikan"
+            }
         }
     }
 
@@ -339,6 +377,7 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
         runBusy("Mereset optimasi…") {
             Optimizer.resetAll(ctx)
             Optimizer.resetResolution()
+            dpi = Optimizer.dpiInfo()
             resScale = 100; prefs.resScale = 100
             perfMode = false; coolerMode = false; touchMode = false; dndMode = false
             prefs.perfMode = false; prefs.coolerMode = false; prefs.touchMode = false; prefs.dndMode = false
@@ -367,6 +406,7 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
         }
         prefs.lastGame = pkg
         if (busyLabel != null) return
+        if (soundOn) GameSound.play(ctx)
         viewModelScope.launch {
             if (autoBoost && shizukuGranted) {
                 busyLabel = "Mengoptimalkan untuk game…"
@@ -384,7 +424,7 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
                     busyLabel = null
                 }
             }
-            if ((autoWatch || prefs.profile(pkg) != null) && shizukuGranted && !GameWatchService.running.value) startWatcher()
+            if ((autoWatch || pkg in profilePkgs) && shizukuGranted && !GameWatchService.running.value) startWatcher()
             ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }

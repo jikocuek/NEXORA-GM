@@ -19,3 +19,9 @@ Push folder ini ke repo -> tab Actions -> "Build NEXORA APK" -> unduh artifact N
 - Fitur FPS monitor & overlay dihapus. Pemantau Game (profil per game, peringatan suhu) tetap ada tanpa overlay.
 - Status Shizuku tersimpan; putus sesaat (mis. pindah WiFi <-> data seluler) tidak memutus aplikasi — otomatis tersambung lagi.
 - Game Space didesain ulang; animasi loading disatukan.
+
+## Catatan v2.4.0
+- Fitur baru: DPI layar real-time (Tools / Pengaturan), suara Game Space saat membuka game (bisa dimatikan di Pengaturan).
+- Performance Mode: perintah ditambah (hemat daya, baterai adaptif, Game Mode) dan hasilnya dicek balik dari sistem (dialog laporan).
+- Lebih ringan: loop latar dihemat (layar mati / tanpa profil tidak memeriksa), transisi tab lebih ringan, build tidak debuggable.
+- Tampilan baru: kartu bertepi gradient, lencana ikon, gauge beranimasi.

@@ -92,14 +92,21 @@ object Optimizer {
             val hz = maxRefresh(ctx)
             cmds += "settings put global low_power 0"
             cmds += "cmd power set-fixed-performance-mode-enabled true"
+            cmds += "cmd power set-adaptive-power-saver-enabled false"
+            cmds += "settings put global adaptive_battery_management_enabled 0"
             cmds += "settings put system min_refresh_rate $hz"
             cmds += "settings put system peak_refresh_rate $hz"
             cmds += "settings put global window_animation_scale 0.5"
             cmds += "settings put global transition_animation_scale 0.5"
             cmds += "settings put global animator_duration_scale 0.5"
-            if (game != null) cmds += "cmd game mode performance $game"
+            if (game != null) {
+                cmds += "cmd game mode performance $game"
+                cmds += "cmd game set --mode performance --downscale disable --fps disable $game"
+            }
         } else {
             cmds += "cmd power set-fixed-performance-mode-enabled false"
+            cmds += "cmd power set-adaptive-power-saver-enabled true"
+            cmds += "settings put global adaptive_battery_management_enabled 1"
             cmds += "settings delete system min_refresh_rate"
             cmds += "settings delete system peak_refresh_rate"
             cmds += "settings put global window_animation_scale 1.0"
@@ -109,6 +116,44 @@ object Optimizer {
         }
         return runAll(cmds)
     }
+
+    data class PerfCheck(val label: String, val ok: Boolean, val detail: String)
+
+    /** Baca balik kondisi sistem yang sebenarnya, supaya "aktif" berarti benar-benar aktif (bukan klaim). */
+    suspend fun verifyPerformance(ctx: Context): List<PerfCheck> = withContext(Dispatchers.IO) {
+        fun get(ns: String, key: String) = Shell.execBlocking("settings get $ns $key").out.trim()
+        val hz = maxRefresh(ctx)
+        val list = mutableListOf<PerfCheck>()
+        val minHz = get("system", "min_refresh_rate").toFloatOrNull()?.let { Math.round(it) }
+        list += PerfCheck("Refresh rate terkunci", minHz == hz, if (minHz != null) "$minHz Hz (maks layar $hz Hz)" else "tidak terbaca")
+        val lp = get("global", "low_power")
+        list += PerfCheck("Mode hemat baterai mati", lp == "0" || lp == "null", "nilai sistem: $lp")
+        val ab = get("global", "adaptive_battery_management_enabled")
+        list += PerfCheck("Baterai adaptif mati", ab == "0", "nilai sistem: $ab")
+        val sup = Shell.execBlocking("cmd power get-fixed-performance-mode-supported").out
+        val supported = sup.contains("true", true) && !sup.contains("not", true)
+        list += PerfCheck(
+            "Fixed performance mode", supported,
+            if (supported) "didukung & diaktifkan" else "tidak didukung perangkat ini (dilewati sistem)"
+        )
+        val an = get("global", "animator_duration_scale").toFloatOrNull()
+        list += PerfCheck("Animasi sistem dipercepat", an != null && an <= 0.5f, "skala ${an ?: "?"}x")
+        list
+    }
+
+    // ---- DPI real-time ----
+    data class DpiInfo(val physical: Int, val current: Int)
+
+    suspend fun dpiInfo(): DpiInfo? {
+        val out = Shell.exec("wm density").out
+        val phys = Regex("""Physical density:\s*(\d+)""").find(out)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        val ov = Regex("""Override density:\s*(\d+)""").find(out)?.groupValues?.get(1)?.toIntOrNull()
+        return DpiInfo(phys, ov ?: phys)
+    }
+
+    suspend fun setDpi(dpi: Int): Boolean = Shell.exec("wm density $dpi").ok
+
+    suspend fun resetDpi(): Boolean = Shell.exec("wm density reset").ok
 
     suspend fun setCooler(on: Boolean): Pair<Int, Int> = runAll(
         if (on) listOf(

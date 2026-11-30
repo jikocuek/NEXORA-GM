@@ -40,8 +40,10 @@ fun SettingsDialog(vm: NexoraViewModel, onWhitelist: () -> Unit, onOpen: (Int) -
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SwitchRow("Auto Boost saat buka game", vm.autoBoost) { vm.updateAutoBoost(it) }
                 SwitchRow("Pemantau game otomatis saat main", vm.autoWatch) { vm.updateAutoWatch(it) }
+                SwitchRow("Suara Game Space saat buka game", vm.soundOn) { vm.updateSound(it) }
                 TextButton(onClick = { onDismiss(); onOpen(4) }) { Text("Peringatan suhu") }
                 TextButton(onClick = { onDismiss(); onOpen(5) }) { Text("Resolusi layar") }
+                TextButton(onClick = { onDismiss(); onOpen(8) }) { Text("DPI layar") }
                 TextButton(onClick = { onDismiss(); onOpen(6) }) { Text("Tampilan, tema & backup") }
                 TextButton(onClick = { onDismiss(); onWhitelist() }) { Text("Pengecualian aplikasi") }
                 TextButton(onClick = { onDismiss(); vm.resetAll() }) { Text("Reset semua optimasi") }
@@ -194,8 +196,74 @@ fun ProfileDialog(vm: NexoraViewModel, app: AppEntry, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { vm.prefs.setProfile(app.pkg, if (on) g else null); vm.toast = "Profil disimpan"; onDismiss() }) { Text("Simpan") }
+            TextButton(onClick = { vm.prefs.setProfile(app.pkg, if (on) g else null); vm.refreshProfiles(); vm.toast = "Profil disimpan"; onDismiss() }) { Text("Simpan") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
+@Composable
+fun DpiDialog(vm: NexoraViewModel, onDismiss: () -> Unit) {
+    LaunchedEffect(Unit) { vm.loadDpi() }
+    val info = vm.dpi
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = NX.Card2,
+        title = { Text("DPI layar") },
+        text = {
+            if (info == null) {
+                Text(if (vm.shizukuGranted) "Membaca DPI…" else "Aktifkan Shizuku dulu untuk mengubah DPI.", fontSize = 13.sp)
+            } else {
+                val minV = (info.physical * 0.6f).toInt() / 10 * 10
+                val maxV = (info.physical * 1.4f).toInt() / 10 * 10
+                var v by remember(info.physical) { mutableFloatStateOf(info.current.toFloat()) }
+                // Real-time: perubahan diterapkan langsung saat slider digeser (ditunda sebentar agar tidak membanjiri sistem).
+                LaunchedEffect(v) {
+                    val target = (v / 5).toInt() * 5
+                    if (target != vm.dpi?.current) {
+                        kotlinx.coroutines.delay(350)
+                        vm.applyDpi(target)
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("DPI sekarang: ${(v / 5).toInt() * 5}", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Bawaan perangkat: ${info.physical}", color = NX.Muted, fontSize = 12.sp)
+                    Slider(value = v, onValueChange = { v = it }, valueRange = minV.toFloat()..maxV.toFloat())
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Kecil (lebih luas)", color = NX.Muted, fontSize = 11.sp)
+                        Text("Besar", color = NX.Muted, fontSize = 11.sp)
+                    }
+                    Text(
+                        "Perubahan langsung terlihat. Rentang dibatasi ±40% dari bawaan agar layar tetap bisa dipakai. Tombol Reset mengembalikan ke ${info.physical}.",
+                        color = NX.Muted, fontSize = 11.sp, lineHeight = 15.sp
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Selesai") } },
+        dismissButton = { TextButton(onClick = { vm.resetDpi() }) { Text("Reset") } }
+    )
+}
+
+@Composable
+fun PerfReportDialog(report: List<Optimizer.PerfCheck>, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = NX.Card2,
+        title = { Text("Performance Mode aktif") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Hasil pengecekan langsung dari sistem:", color = NX.Muted, fontSize = 12.sp)
+                report.forEach { c ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(if (c.ok) "✓" else "✕", color = if (c.ok) NX.Green else NX.Orange, fontWeight = FontWeight.Bold, modifier = Modifier.width(22.dp))
+                        Column {
+                            Text(c.label, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(c.detail, color = NX.Muted, fontSize = 11.sp)
+                        }
+                    }
+                }
+                Text("Catatan: tanpa root, kecepatan CPU/GPU diatur oleh sistem. Mode ini menghapus pembatas yang bisa dihapus (hemat daya, refresh rate, animasi, Game Mode).", color = NX.Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Mantap") } }
     )
 }

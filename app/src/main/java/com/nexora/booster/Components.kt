@@ -31,9 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object NX {
-    val Bg = Color(0xFF0A0614)
-    val Card2 = Color(0xFF1A1230)
-    val Border = Color(0x3DD9C8FF)
+    val Bg = Color(0xFF07040F)
+    val Card2 = Color(0xFF1B1333)
+    val Border = Color(0x33D9C8FF)
     var Purple by mutableStateOf(Color(0xFFA78BFF))
     var PurpleLight by mutableStateOf(Color(0xFFD9CCFF))
     val ACCENTS = listOf(
@@ -73,7 +73,8 @@ fun NexoraTheme(content: @Composable () -> Unit) {
     )
 }
 
-private val CardBrush = Brush.linearGradient(listOf(Color(0xE62A1F4A), Color(0xE6140D28), Color(0xE61E1538)))
+private val CardBrush = Brush.linearGradient(listOf(Color(0xE8261B46), Color(0xEB130B26)))
+private val EdgeBrush = Brush.linearGradient(listOf(Color(0x55FFFFFF), Color(0x14FFFFFF), Color(0x2EFFFFFF)))
 
 @Composable
 fun GlassCard(
@@ -88,7 +89,7 @@ fun GlassCard(
         modifier = modifier
             .clip(shape)
             .background(CardBrush)
-            .border(1.dp, border, shape)
+            .then(if (border == NX.Border) Modifier.border(1.dp, EdgeBrush, shape) else Modifier.border(1.4.dp, border, shape))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         content = content
     )
@@ -146,7 +147,11 @@ fun Sparkline(values: List<Float>, color: Color, minV: Float, maxV: Float, modif
 }
 
 @Composable
-fun PerfGauge(percent: Int, label: String, modifier: Modifier = Modifier) {
+fun PerfGauge(target: Int, label: String, modifier: Modifier = Modifier) {
+    val animated by androidx.compose.animation.core.animateFloatAsState(
+        target.toFloat(), androidx.compose.animation.core.tween(700), label = "gauge"
+    )
+    val percent = animated.toInt()
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 14.dp.toPx()
@@ -159,7 +164,7 @@ fun PerfGauge(percent: Int, label: String, modifier: Modifier = Modifier) {
             )
             drawArc(
                 brush = Brush.sweepGradient(listOf(NX.Purple, NX.PurpleLight, NX.Purple)),
-                startAngle = 140f, sweepAngle = 260f * percent / 100f, useCenter = false,
+                startAngle = 140f, sweepAngle = 260f * animated / 100f, useCenter = false,
                 topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round)
             )
         }
@@ -184,4 +189,15 @@ fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = 
             )
         }
     }
+}
+
+
+/** Lencana ikon bergaya rounded-square dengan latar warna aksen lembut. */
+@Composable
+fun IconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, size: Dp = 44.dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(size).clip(RoundedCornerShape(size * 0.32f))
+            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.10f)))),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.55f)) }
 }

@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             NexoraTheme {
                 var tab by remember { mutableIntStateOf(0) }
-                var dialog by remember { mutableIntStateOf(0) } // 0 none, 1 settings, 2 pro, 3 whitelist, 4 suhu, 5 resolusi, 6 tampilan, 7 profil
+                var dialog by remember { mutableIntStateOf(0) } // 0 none, 1 settings, 2 pro, 3 whitelist, 4 suhu, 5 resolusi, 6 tampilan, 7 profil, 8 dpi
                 var profileApp by remember { mutableStateOf<AppEntry?>(null) }
                 var splash by remember { mutableStateOf(true) }
                 val snack = remember { SnackbarHostState() }
@@ -139,8 +139,7 @@ class MainActivity : ComponentActivity() {
                             AnimatedContent(
                                 targetState = tab,
                                 transitionSpec = {
-                                    (fadeIn(tween(300)) + slideInVertically(tween(340)) { it / 24 }) togetherWith
-                                        fadeOut(tween(140))
+                                    fadeIn(tween(180)) togetherWith fadeOut(tween(100))
                                 },
                                 label = "tab"
                             ) { t ->
@@ -173,10 +172,12 @@ class MainActivity : ComponentActivity() {
                             onResetBg = { bgFile.delete(); customBg = null },
                             onDismiss = { dialog = 0 }
                         )
+                        8 -> DpiDialog(vm) { dialog = 0 }
                         7 -> profileApp?.let { app -> ProfileDialog(vm, app) { dialog = 0 } }
                         2 -> ProDialog { dialog = 0 }
                         3 -> WhitelistDialog(vm) { dialog = 0 }
                     }
+                    vm.perfReport?.let { PerfReportDialog(it) { vm.perfReport = null } }
                     AnimatedVisibility(splash, exit = fadeOut(tween(550)) + scaleOut(tween(550), targetScale = 1.08f)) {
                         Splash()
                     }
@@ -237,9 +238,8 @@ private fun FloatingBar(sel: Int, onSel: (Int) -> Unit, modifier: Modifier = Mod
     val shape = RoundedCornerShape(32.dp)
     Row(
         modifier
-            .shadow(22.dp, shape, ambientColor = NX.Purple, spotColor = NX.Purple)
             .clip(shape)
-            .background(Brush.horizontalGradient(listOf(Color(0xF0241A44), Color(0xF0150D2B))))
+            .background(Brush.horizontalGradient(listOf(Color(0xF5241A44), Color(0xF5150D2B))))
             .border(1.dp, NX.Border, shape)
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
