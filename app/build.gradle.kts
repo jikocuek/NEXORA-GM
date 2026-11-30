@@ -12,8 +12,8 @@ android {
         applicationId = "com.nexora.booster"
         minSdk = 33
         targetSdk = 35
-        versionCode = 9
-        versionName = "2.4.0"
+        versionCode = 12
+        versionName = "2.6.0"
     }
 
     buildTypes {
@@ -42,6 +42,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+
+    // Cover lagu (Game Space musik)
+    implementation("io.coil-kt:coil-compose:2.7.0")
 
     // Official Shizuku API + provider
     implementation("dev.rikka.shizuku:api:13.1.5")

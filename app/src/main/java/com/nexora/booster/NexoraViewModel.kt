@@ -76,6 +76,13 @@ class NexoraViewModel(app: Application) : AndroidViewModel(app) {
     var perfReport by mutableStateOf<List<Optimizer.PerfCheck>?>(null)
     var dpi by mutableStateOf<Optimizer.DpiInfo?>(null)
 
+    var musicServer by mutableStateOf(prefs.musicServer)
+    fun updateMusicServer(url: String) {
+        val u = MusicApi.normalize(url)
+        musicServer = u
+        prefs.musicServer = u
+    }
+
     fun refreshProfiles() { profilePkgs = prefs.profilePkgs() }
 
     fun updateSound(on: Boolean) { soundOn = on; prefs.soundOn = on }

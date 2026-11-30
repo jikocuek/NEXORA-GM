@@ -59,6 +59,10 @@ class Prefs(ctx: Context) {
     var soundOn: Boolean get() = bool("soundOn", true); set(v) = put("soundOn", v)
     var accent: Int get() = int("accent", 0); set(v) = putI("accent", v)
     var resScale: Int get() = int("resScale", 100); set(v) = putI("resScale", v)
+    /** URL backend musik (folder /backend, ytmusic-api). */
+    var musicServer: String
+        get() = sp.getString("musicServer", "") ?: ""
+        set(v) = sp.edit().putString("musicServer", v).apply()
 
     fun profile(pkg: String): GameProfile? = sp.getString("prof_$pkg", null)?.let {
         val f = it.split(",")

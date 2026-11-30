@@ -64,10 +64,7 @@ private fun Header(onPro: () -> Unit, onSettings: () -> Unit) {
             Modifier.size(60.dp).clip(shape).border(1.5.dp, NX.Purple, shape),
             contentAlignment = Alignment.Center
         ) {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(R.drawable.nexora_avatar), null,
-                Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop
-            )
+            NLogo(Modifier.size(44.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

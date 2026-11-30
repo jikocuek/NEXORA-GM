@@ -25,3 +25,15 @@ Push folder ini ke repo -> tab Actions -> "Build NEXORA APK" -> unduh artifact N
 - Performance Mode: perintah ditambah (hemat daya, baterai adaptif, Game Mode) dan hasilnya dicek balik dari sistem (dialog laporan).
 - Lebih ringan: loop latar dihemat (layar mati / tanpa profil tidak memeriksa), transisi tab lebih ringan, build tidak debuggable.
 - Tampilan baru: kartu bertepi gradient, lencana ikon, gauge beranimasi.
+
+## Catatan v2.5.0
+- Suara Game Space baru: riser sinematik -> impact bass + power chord + kilau (stereo, ~2 dtk). Ada tombol "Tes suara" di Pengaturan.
+
+## Catatan v2.5.1
+- Suara Game Space gaya "gaming boot": drone gelap + riser, glitch digital, impact berat, bel metalik, laser zap, dan akord brass (~2,8 dtk).
+
+## Catatan v2.6.0
+- Game Space kini layar penuh **landscape** ala Xarena: kiri status & mode (Auto Boost / Performa / Cooler), tengah daftar game + pemutar, kanan panel **Musik** real-time.
+- Musik: pencarian real-time + saran pencarian lewat backend `backend/` (paket npm `ytmusic-api`). Deploy ke Vercel, lalu tempel URL-nya di Game Space -> ikon gear di panel Musik. Musik tetap jalan saat game dibuka (service latar depan).
+- Animasi loading pertama baru (warp bintang + cincin orbit + progress), tanpa foto.
+- Semua foto di APK dihapus (avatar, foto latar, ikon foto). Ikon launcher kini vektor logo N; latar bawaan = luar angkasa beranimasi (wallpaper custom di Tampilan tetap bisa dipakai).

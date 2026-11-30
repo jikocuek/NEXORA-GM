@@ -32,6 +32,7 @@ fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 fun SettingsDialog(vm: NexoraViewModel, onWhitelist: () -> Unit, onOpen: (Int) -> Unit, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = NX.Card2,
@@ -41,6 +42,7 @@ fun SettingsDialog(vm: NexoraViewModel, onWhitelist: () -> Unit, onOpen: (Int) -
                 SwitchRow("Auto Boost saat buka game", vm.autoBoost) { vm.updateAutoBoost(it) }
                 SwitchRow("Pemantau game otomatis saat main", vm.autoWatch) { vm.updateAutoWatch(it) }
                 SwitchRow("Suara Game Space saat buka game", vm.soundOn) { vm.updateSound(it) }
+                TextButton(onClick = { GameSound.play(ctx) }) { Text("Tes suara Game Space") }
                 TextButton(onClick = { onDismiss(); onOpen(4) }) { Text("Peringatan suhu") }
                 TextButton(onClick = { onDismiss(); onOpen(5) }) { Text("Resolusi layar") }
                 TextButton(onClick = { onDismiss(); onOpen(8) }) { Text("DPI layar") }

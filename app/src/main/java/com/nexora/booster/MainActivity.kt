@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -113,7 +114,7 @@ class MainActivity : ComponentActivity() {
                 val snack = remember { SnackbarHostState() }
 
                 LaunchedEffect(Unit) {
-                    delay(1700)
+                    delay(2300)
                     splash = false
                 }
                 LaunchedEffect(vm.toast) {
@@ -124,11 +125,16 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Box(Modifier.fillMaxSize().background(NX.Bg)) {
+                    if (tab == 1) {
+                        BackHandler { tab = 0 }
+                        GameSpaceScreen(vm, onExit = { tab = 0 }, onProfile = { profileApp = it; dialog = 7 })
+                        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
+                    } else {
                     val cb = customBg
                     if (cb != null) {
                         Image(cb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     } else {
-                        Image(painterResource(R.drawable.bg_nexora), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        SpaceBackground(Modifier.fillMaxSize())
                     }
                     Box(Modifier.fillMaxSize().background(NX.Scrim))
                     Scaffold(
@@ -159,6 +165,7 @@ class MainActivity : ComponentActivity() {
                         tab, { tab = it },
                         Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
                     )
+                    }
                     AnimatedVisibility(vm.busyLabel != null && !splash, enter = fadeIn(tween(200)), exit = fadeOut(tween(250))) {
                         BusyOverlay(vm.busyLabel ?: "")
                     }
@@ -184,6 +191,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        MusicPlayer.attach(this)
     }
 
     override fun onResume() {
@@ -296,26 +304,40 @@ private fun Loader(size: androidx.compose.ui.unit.Dp, content: @Composable BoxSc
 
 @Composable
 private fun Splash() {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(2000, easing = FastOutSlowInEasing)) }
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
+        0.92f, 1.08f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p"
+    )
     Box(
         Modifier.fillMaxSize().background(Color(0xFF08040F))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painterResource(R.drawable.bg_nexora), null,
-            Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.35f
-        )
+        WarpCanvas(Modifier.fillMaxSize())
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Loader(140.dp) {
-                Image(
-                    painterResource(R.drawable.nexora_avatar), null,
-                    Modifier.size(104.dp).clip(CircleShape)
+            Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
+                OrbitRings(Modifier.fillMaxSize())
+                NLogo(Modifier.size(72.dp).scale(pulse))
+            }
+            Spacer(Modifier.height(22.dp))
+            Text("NEXORA", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 8.sp, color = Color.White)
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.width(190.dp).height(4.dp).clip(CircleShape).background(Color(0x22FFFFFF))) {
+                Box(
+                    Modifier.fillMaxWidth(progress.value).fillMaxHeight()
+                        .background(Brush.horizontalGradient(listOf(NX.Purple, NX.Pink)))
                 )
             }
-            Spacer(Modifier.height(26.dp))
-            Text("NEXORA", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 8.sp, color = Color.White)
-            Spacer(Modifier.height(6.dp))
-            Text("Menyiapkan performa…", color = NX.Muted, fontSize = 14.sp)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                when {
+                    progress.value < 0.35f -> "Menyiapkan performa…"
+                    progress.value < 0.70f -> "Memuat Game Space…"
+                    else -> "Hampir siap…"
+                },
+                color = NX.Muted, fontSize = 13.sp
+            )
         }
     }
 }
