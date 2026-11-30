@@ -2,9 +2,15 @@ package com.nexora.booster
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -71,6 +79,10 @@ fun GameSpaceScreen(vm: NexoraViewModel, onExit: () -> Unit, onProfile: (AppEntr
     }
 
     var intro by remember { mutableStateOf(true) }
+    var showMusic by remember { mutableStateOf(false) }
+    var page by remember { mutableIntStateOf(0) } // 0 = Lobi Game, 1 = Game Space Center
+    BackHandler(enabled = showMusic) { showMusic = false }
+    BackHandler(enabled = !showMusic && page == 1) { page = 0 }
     LaunchedEffect(Unit) { delay(2700); intro = false }
 
     Box(Modifier.fillMaxSize()) {
@@ -80,13 +92,24 @@ fun GameSpaceScreen(vm: NexoraViewModel, onExit: () -> Unit, onProfile: (AppEntr
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TopBar(vm, onExit)
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GameArea(vm, onProfile, Modifier.weight(1f).fillMaxWidth())
-                    NowPlayingBar(Modifier.fillMaxWidth())
-                }
-                MusicPanel(vm, Modifier.width(280.dp).fillMaxHeight())
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (page == 0) GameArea(vm, onProfile, { page = 1 }, Modifier.fillMaxSize())
+                else CenterPage(vm, Modifier.fillMaxSize())
             }
+            BottomBar(vm, page, { page = it }) { showMusic = true }
+        }
+        if (showMusic) {
+            Box(Modifier.fillMaxSize().background(Color(0x77000000)).pointerInput(Unit) { detectTapGestures { showMusic = false } })
+        }
+        AnimatedVisibility(
+            showMusic, modifier = Modifier.align(Alignment.CenterEnd),
+            enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut()
+        ) {
+            MusicPanel(
+                vm,
+                Modifier.width(380.dp).fillMaxHeight().windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp),
+                onClose = { showMusic = false }
+            )
         }
         AnimatedVisibility(intro, exit = fadeOut(tween(500))) { TunnelLoading() }
     }
@@ -122,9 +145,6 @@ private fun TopBar(vm: NexoraViewModel, onExit: () -> Unit) {
         MiniStat(Icons.Default.Memory, if (vm.shizukuGranted) "${vm.cpu}%" else "--")
         MiniStat(Icons.Default.DeveloperBoard, "${vm.ramPct}%")
         MiniStat(Icons.Default.Thermostat, "${vm.temp.toInt()}°")
-        IconToggle(Icons.Default.Bolt, vm.autoBoost) { vm.updateAutoBoost(!vm.autoBoost) }
-        IconToggle(Icons.Default.RocketLaunch, vm.perfMode) { vm.togglePerf() }
-        IconToggle(Icons.Default.AcUnit, vm.coolerMode) { vm.toggleCooler() }
     }
 }
 
@@ -151,52 +171,58 @@ private fun IconToggle(icon: ImageVector, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun GameArea(vm: NexoraViewModel, onProfile: (AppEntry) -> Unit, modifier: Modifier) {
-    var tab by remember { mutableIntStateOf(0) }
+private fun GameArea(vm: NexoraViewModel, onProfile: (AppEntry) -> Unit, onCenter: () -> Unit, modifier: Modifier) {
+    var all by remember { mutableStateOf(false) }
     var selPkg by remember { mutableStateOf<String?>(null) }
-    val list = remember(vm.apps, vm.favorites, tab) {
-        val base = if (tab == 0) vm.apps.filter { it.isGame || it.pkg in vm.favorites } else vm.apps
+    val list = remember(vm.apps, vm.favorites, all) {
+        val base = if (all) vm.apps else vm.apps.filter { it.isGame || it.pkg in vm.favorites }
         val last = vm.prefs.lastGame
         base.sortedByDescending { it.pkg == last }
     }
     val sel = list.firstOrNull { it.pkg == selPkg } ?: list.firstOrNull()
 
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(
-            Modifier.width(160.dp).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(PanelBg)
-                .border(1.dp, NX.Border, RoundedCornerShape(20.dp)).padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TabPill("Game", tab == 0) { tab = 0 }
-                TabPill("Semua", tab == 1) { tab = 1 }
+        LazyColumn(Modifier.width(180.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (all) item(key = "back") {
+                SideRow({ Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = NX.PurpleLight) }, "Selesai", "Pilih game dengan ★", false) { all = false }
             }
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(list, key = { it.pkg }) { app ->
-                    val on = app.pkg == sel?.pkg
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .background(if (on) NX.Purple.copy(alpha = 0.26f) else Color.Transparent)
-                            .border(1.dp, if (on) NX.Purple else Color.Transparent, RoundedCornerShape(16.dp))
-                            .clickable { selPkg = app.pkg }.padding(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        GsIcon(app, 38.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(app.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp)
-                    }
-                }
+            items(list, key = { it.pkg }) { app ->
+                SideRow(
+                    { GsIcon(app, 40.dp) }, app.label,
+                    if (app.pkg in vm.profilePkgs) "Profil aktif" else "Siap dimainkan", app.pkg == sel?.pkg
+                ) { selPkg = app.pkg }
+            }
+            if (!all) item(key = "add") {
+                SideRow({ Icon(Icons.Default.Add, null, tint = NX.Muted) }, "Tambah game", "Tampilkan semua app", false) { all = true }
             }
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             if (sel == null) {
                 Text(
-                    if (tab == 0) "Belum ada game terdeteksi.\nBuka \"Semua\" lalu beri bintang ★ pada game kamu." else "Tidak ada aplikasi.",
+                    "Belum ada game terdeteksi.\nKetuk \"Tambah game\" lalu beri bintang ★.",
                     color = NX.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center)
                 )
             } else {
-                Hero(vm, sel, sel.pkg == vm.prefs.lastGame, onProfile)
+                Hero(vm, sel, sel.pkg == vm.prefs.lastGame, onProfile, onCenter)
             }
+        }
+    }
+}
+
+@Composable
+private fun SideRow(icon: @Composable () -> Unit, title: String, sub: String, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val bg = if (on) Brush.horizontalGradient(listOf(NX.Purple.copy(alpha = 0.40f), Color.Transparent))
+    else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(bg).clickable(onClick = onClick).padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { icon() }
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, fontSize = 9.sp, color = NX.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -222,16 +248,34 @@ private fun GsIcon(app: AppEntry, size: Dp) {
     }
 }
 
-/** Game terpilih: ikon besar + nama, tombol MULAI besar di kanan bawah (seperti video referensi). */
+/** Game terpilih: judul watermark besar, bubble asisten, tombol MULAI (seperti video referensi). */
 @Composable
-private fun Hero(vm: NexoraViewModel, app: AppEntry, last: Boolean, onProfile: (AppEntry) -> Unit) {
+private fun Hero(vm: NexoraViewModel, app: AppEntry, last: Boolean, onProfile: (AppEntry) -> Unit, onCenter: () -> Unit) {
     val fav = app.pkg in vm.favorites
     val hasProfile = app.pkg in vm.profilePkgs
     Box(Modifier.fillMaxSize()) {
-        Row(Modifier.align(Alignment.Center).padding(bottom = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            app.label.uppercase(), fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
+            color = Color.White.copy(alpha = 0.10f), textAlign = TextAlign.End, overflow = TextOverflow.Clip,
+            modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(end = 6.dp)
+        )
+        val bubble = RoundedCornerShape(14.dp)
+        Row(
+            Modifier.align(Alignment.TopEnd).clip(bubble).background(PanelBg).border(1.dp, NX.Border, bubble)
+                .clickable(onClick = onCenter).padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NLogo(Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text("Halo, Player.", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("Ketuk untuk membuka Game Space Center", fontSize = 9.sp, color = NX.Muted)
+            }
+        }
+        Row(Modifier.align(Alignment.CenterStart).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(contentAlignment = Alignment.Center) {
-                Box(Modifier.size(150.dp).background(Brush.radialGradient(listOf(NX.Purple.copy(alpha = 0.45f), Color.Transparent)), CircleShape))
-                GsIcon(app, 96.dp)
+                Box(Modifier.size(140.dp).background(Brush.radialGradient(listOf(NX.Purple.copy(alpha = 0.45f), Color.Transparent)), CircleShape))
+                GsIcon(app, 92.dp)
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.widthIn(max = 220.dp)) {
@@ -263,6 +307,85 @@ private fun Hero(vm: NexoraViewModel, app: AppEntry, last: Boolean, onProfile: (
     }
 }
 
+@Composable
+private fun NavTab(icon: ImageVector, text: String, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    val bg = if (on) Brush.horizontalGradient(listOf(Color(0xFFFF3D6E), Color(0xFFFF8FC7)))
+    else Brush.horizontalGradient(listOf(Color(0x99140D28), Color(0x99140D28)))
+    Row(
+        Modifier.clip(shape).background(bg).border(1.dp, if (on) Color.Transparent else NX.Border, shape)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+    }
+}
+
+@Composable
+private fun BottomBar(vm: NexoraViewModel, page: Int, onPage: (Int) -> Unit, onMusic: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        NavTab(Icons.Default.Home, "Lobi Game", page == 0) { onPage(0) }
+        Spacer(Modifier.width(8.dp))
+        NavTab(Icons.Default.Speed, "Performa", page == 1) { onPage(1) }
+        Spacer(Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconToggle(Icons.Default.MusicNote, MusicPlayer.playing) { onMusic() }
+            IconToggle(Icons.Default.Bolt, vm.autoBoost) { vm.updateAutoBoost(!vm.autoBoost) }
+            IconToggle(Icons.Default.RocketLaunch, vm.perfMode) { vm.togglePerf() }
+            IconToggle(Icons.Default.AcUnit, vm.coolerMode) { vm.toggleCooler() }
+        }
+    }
+}
+
+@Composable
+private fun CenterPage(vm: NexoraViewModel, modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Gauge("CPU", if (vm.shizukuGranted) vm.cpu / 100f else 0f, if (vm.shizukuGranted) "${vm.cpu}%" else "--", Modifier.weight(1f))
+        Gauge("RAM", vm.ramPct / 100f, "${vm.ramPct}%", Modifier.weight(1f))
+        Gauge("SUHU", vm.temp / 60f, "${vm.temp.toInt()}°C", Modifier.weight(1f))
+        Column(Modifier.weight(1.5f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("GAME SPACE CENTER", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+            ModeRow("Auto Boost", "Bersihkan RAM saat game dibuka", vm.autoBoost) { vm.updateAutoBoost(!vm.autoBoost) }
+            ModeRow("Mode Performa", "Prioritaskan performa game", vm.perfMode) { vm.togglePerf() }
+            ModeRow("Cooler", "Jaga suhu tetap dingin", vm.coolerMode) { vm.toggleCooler() }
+        }
+    }
+}
+
+@Composable
+private fun Gauge(label: String, frac: Float, text: String, modifier: Modifier) {
+    val f by animateFloatAsState(frac.coerceIn(0f, 1f), tween(600), label = "gauge")
+    Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(8.dp)) {
+            val sw = 9.dp.toPx()
+            drawArc(Color(0x22FFFFFF), 135f, 270f, false, style = Stroke(sw, cap = StrokeCap.Round))
+            drawArc(Brush.sweepGradient(listOf(NX.Purple, NX.Pink, NX.Purple)), 135f, 270f * f, false, style = Stroke(sw, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+            Text(label, fontSize = 10.sp, color = NX.Muted, letterSpacing = 2.sp)
+        }
+    }
+}
+
+@Composable
+private fun ModeRow(title: String, sub: String, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(PanelBg).border(1.dp, if (on) NX.Purple else NX.Border, shape)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(sub, fontSize = 10.sp, color = NX.Muted)
+        }
+        Switch(checked = on, onCheckedChange = { onClick() }, colors = SwitchDefaults.colors(checkedTrackColor = NX.Purple))
+    }
+}
+
 // ───────────────────────── pemutar ─────────────────────────
 
 private fun fmt(sec: Float): String {
@@ -288,12 +411,12 @@ private fun SeekBar(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun NowPlayingBar(modifier: Modifier) {
+private fun NowPlayingBar(modifier: Modifier, onClick: () -> Unit) {
     val ctx = LocalContext.current
     val t = MusicPlayer.current
     val shape = RoundedCornerShape(22.dp)
     Row(
-        modifier.clip(shape).background(PanelBg).border(1.dp, NX.Border, shape).padding(10.dp),
+        modifier.clip(shape).background(PanelBg).border(1.dp, NX.Border, shape).clickable(onClick = onClick).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (t != null) {
@@ -332,7 +455,7 @@ private fun NowPlayingBar(modifier: Modifier) {
         } else {
             Icon(Icons.Default.MusicNote, null, tint = NX.PurpleLight, modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(10.dp))
-            Text("Cari & pilih lagu di panel Musik →", color = NX.Muted, fontSize = 13.sp)
+            Text("Ketuk untuk membuka Musik", color = NX.Muted, fontSize = 13.sp)
         }
     }
 }
@@ -340,7 +463,7 @@ private fun NowPlayingBar(modifier: Modifier) {
 // ───────────────────────── musik (kanan) ─────────────────────────
 
 @Composable
-private fun MusicPanel(vm: NexoraViewModel, modifier: Modifier) {
+private fun MusicPanel(vm: NexoraViewModel, modifier: Modifier, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val server = vm.musicServer
     var query by remember { mutableStateOf("") }
@@ -380,7 +503,7 @@ private fun MusicPanel(vm: NexoraViewModel, modifier: Modifier) {
 
     val shape = RoundedCornerShape(24.dp)
     Column(
-        modifier.clip(shape).background(PanelBg).border(1.dp, NX.Border, shape).padding(10.dp),
+        modifier.clip(shape).background(Color(0xF2120B26)).border(1.dp, NX.Border, shape).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -390,7 +513,11 @@ private fun MusicPanel(vm: NexoraViewModel, modifier: Modifier) {
             IconButton(onClick = { showServer = true }, modifier = Modifier.size(30.dp)) {
                 Icon(Icons.Default.Settings, "Server musik", tint = NX.Muted, modifier = Modifier.size(18.dp))
             }
+            IconButton(onClick = onClose, modifier = Modifier.size(30.dp)) {
+                Icon(Icons.Default.Close, "Tutup", tint = Color.White, modifier = Modifier.size(20.dp))
+            }
         }
+        if (MusicPlayer.current != null) NowPlayingBar(Modifier.fillMaxWidth()) { }
         OutlinedTextField(
             value = query, onValueChange = { query = it }, singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),

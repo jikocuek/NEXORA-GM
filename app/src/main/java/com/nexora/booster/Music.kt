@@ -9,7 +9,11 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Handler
+import android.os.PowerManager
 import android.os.IBinder
 import android.os.Looper
 import android.view.Gravity
@@ -22,7 +26,11 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -147,6 +155,56 @@ object MusicApi {
         }.distinct().take(8)
     }
 
+    const val VR_UA = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+
+    private fun pickAudio(a: JSONArray?): String? {
+        if (a == null) return null
+        var best: JSONObject? = null
+        for (i in 0 until a.length()) {
+            val f = a.optJSONObject(i) ?: continue
+            if (f.optString("url").isBlank() || !f.optString("mimeType").startsWith("audio/mp4")) continue
+            if (best == null || f.optInt("bitrate") > best.optInt("bitrate")) best = f
+        }
+        return best?.optString("url")
+    }
+
+    private fun pickMuxed(a: JSONArray?): String? {
+        if (a == null) return null
+        for (i in 0 until a.length()) {
+            val u = a.optJSONObject(i)?.optString("url").orEmpty()
+            if (u.isNotBlank()) return u
+        }
+        return null
+    }
+
+    /** Ambil URL audio langsung (scrape InnerTube). Null bila gagal -> pemutar jatuh ke IFrame. */
+    suspend fun streamUrl(videoId: String): String? = withContext(Dispatchers.IO) {
+        val client = JSONObject().put("clientName", "ANDROID_VR").put("clientVersion", "1.60.19")
+            .put("deviceMake", "Oculus").put("deviceModel", "Quest 3").put("androidSdkVersion", 32)
+            .put("osName", "Android").put("osVersion", "12L").put("hl", "en").put("gl", "ID")
+        val body = JSONObject().put("videoId", videoId).put("contentCheckOk", true).put("racyCheckOk", true)
+            .put("context", JSONObject().put("client", client))
+        val c = URL("https://www.youtube.com/youtubei/v1/player?prettyPrint=false").openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.connectTimeout = 10_000
+            c.readTimeout = 20_000
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("User-Agent", VR_UA)
+            c.setRequestProperty("X-YouTube-Client-Name", "28")
+            c.setRequestProperty("X-YouTube-Client-Version", "1.60.19")
+            c.setRequestProperty("Origin", "https://www.youtube.com")
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+            if (c.responseCode !in 200..299) return@withContext null
+            val sd = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONObject("streamingData")
+                ?: return@withContext null
+            pickAudio(sd.optJSONArray("adaptiveFormats")) ?: pickMuxed(sd.optJSONArray("formats"))
+        } finally {
+            c.disconnect()
+        }
+    }
+
     /** base kosong = scrape langsung; base diisi = pakai backend /backend (opsional). */
     suspend fun search(base: String, q: String): List<Track> =
         if (base.isBlank()) scrapeSearch(q) else tracks(get(base, "/api/search", q))
@@ -162,8 +220,8 @@ object MusicApi {
 }
 
 /**
- * Pemutar: YouTube IFrame Player di dalam WebView (audio saja, tampilan disembunyikan).
- * Data lagu (judul, artis, cover, videoId) berasal dari backend ytmusic-api.
+ * Pemutar: utama = URL audio langsung hasil scrape (MediaPlayer, stabil & tahan latar belakang).
+ * Cadangan = YouTube IFrame Player di WebView tersembunyi bila URL langsung gagal.
  */
 object MusicPlayer {
     var queue by mutableStateOf<List<Track>>(emptyList())
@@ -182,6 +240,26 @@ object MusicPlayer {
     private val main = Handler(Looper.getMainLooper())
     private var appCtx: Context? = null
     private var errStreak = 0
+    private var mp: MediaPlayer? = null
+    private var useWeb = false
+    private var token = 0
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            val p = mp
+            if (!useWeb && p != null) {
+                try {
+                    if (p.isPlaying) {
+                        position = p.currentPosition / 1000f
+                        if (p.duration > 0) duration = p.duration / 1000f
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            main.postDelayed(this, 500)
+        }
+    }
 
     private const val HTML = """
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -190,8 +268,8 @@ object MusicPlayer {
 <script>
 var pl;
 function onYouTubeIframeAPIReady(){
-  pl = new YT.Player('p',{height:'200',width:'200',
-    playerVars:{playsinline:1,controls:0,disablekb:1,fs:0,rel:0,origin:'https://www.youtube.com'},
+  pl = new YT.Player('p',{height:'200',width:'200',host:'https://www.youtube-nocookie.com',
+    playerVars:{playsinline:1,controls:0,disablekb:1,fs:0,rel:0,origin:'https://nexora.app'},
     events:{
       onReady:function(){NX.onReady()},
       onStateChange:function(e){NX.onState(e.data)},
@@ -212,16 +290,17 @@ function halt(){pl.stopVideo()}
         @JavascriptInterface fun onReady() { MusicPlayer.main.post { MusicPlayer.handleReady() } }
         @JavascriptInterface fun onState(s: Int) { MusicPlayer.main.post { MusicPlayer.handleState(s) } }
         @JavascriptInterface fun onTime(cur: Double, dur: Double) { MusicPlayer.main.post { MusicPlayer.handleTime(cur, dur) } }
-        @JavascriptInterface fun onError(code: Int) { MusicPlayer.main.post { MusicPlayer.handleError(code) } }
+        @JavascriptInterface fun onError(code: Int) { MusicPlayer.main.post { MusicPlayer.handleError() } }
     }
 
     private fun handleReady() {
         ready = true
-        pendingId?.let { evalJs("play('$it')") }
+        if (useWeb) pendingId?.let { evalJs("play('$it')") }
         pendingId = null
     }
 
     private fun handleState(s: Int) {
+        if (!useWeb) return
         when (s) {
             1 -> { playing = true; loading = false; error = null; errStreak = 0 }
             2 -> playing = false
@@ -231,19 +310,23 @@ function halt(){pl.stopVideo()}
     }
 
     private fun handleTime(cur: Double, dur: Double) {
+        if (!useWeb) return
         position = cur.toFloat()
         if (dur > 0) duration = dur.toFloat()
     }
 
-    private fun handleError(code: Int) {
-        // 2/5 = id/format bermasalah, 100 = hilang, 101/150 = pemilik melarang disematkan
+    private fun handleError() {
+        if (useWeb) fail()
+    }
+
+    private fun fail() {
         playing = false
         loading = false
         errStreak++
         if (errStreak >= queue.size.coerceAtLeast(1)) {
-            error = "Tidak ada lagu yang bisa diputar. Coba lagu lain."
+            error = "Lagu tidak bisa diputar. Cek internet atau coba lagu lain."
         } else {
-            error = "Lagu ini tidak bisa diputar di sini, lewati…"
+            error = "Lagu ini tidak bisa diputar, lewati…"
             appCtx?.let { next(it) }
         }
     }
@@ -252,6 +335,7 @@ function halt(){pl.stopVideo()}
         if (web != null) return
         val app = ctx.applicationContext
         appCtx = app
+        main.post(ticker)
         web = WebView(app).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -260,11 +344,11 @@ function halt(){pl.stopVideo()}
             setOnTouchListener { _, _ -> true }
             importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
             addJavascriptInterface(Bridge(), "NX")
-            loadDataWithBaseURL("https://www.youtube.com", HTML, "text/html", "utf-8", null)
+            loadDataWithBaseURL("https://nexora.app", HTML, "text/html", "utf-8", null)
         }
     }
 
-    /** Tempelkan WebView (kecil & transparan) ke Activity agar tetap "hidup" saat memutar. Panggil SETELAH setContent. */
+    /** Tempelkan WebView (kecil & transparan) ke Activity. Panggil SETELAH setContent. */
     fun attach(act: Activity) {
         init(act)
         val w = web ?: return
@@ -275,6 +359,11 @@ function halt(){pl.stopVideo()}
 
     private fun evalJs(js: String) {
         main.post { web?.evaluateJavascript(js, null) }
+    }
+
+    private fun releaseMp() {
+        mp?.let { try { it.setOnPreparedListener(null); it.setOnCompletionListener(null); it.setOnErrorListener(null); it.release() } catch (_: Exception) { } }
+        mp = null
     }
 
     fun playQueue(ctx: Context, list: List<Track>, start: Int) {
@@ -288,18 +377,82 @@ function halt(){pl.stopVideo()}
     private fun startCurrent(ctx: Context) {
         val t = current ?: return
         val id = t.id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
+        val my = ++token
+        releaseMp()
+        useWeb = false
+        if (ready) evalJs("halt()")
         loading = true
+        playing = false
+        error = null
         position = 0f
         duration = t.duration.toFloat()
+        MusicService.start(ctx)
+        scope.launch {
+            val url = try {
+                MusicApi.streamUrl(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (my != token) return@launch
+            if (url == null || !playDirect(ctx, url, my)) playWeb(id)
+        }
+    }
+
+    private fun playDirect(ctx: Context, url: String, my: Int): Boolean = try {
+        val p = MediaPlayer()
+        mp = p
+        p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+        p.setWakeMode(ctx.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+        p.setDataSource(ctx.applicationContext, Uri.parse(url), mapOf("User-Agent" to MusicApi.VR_UA))
+        p.setOnPreparedListener {
+            if (my == token) {
+                it.start()
+                playing = true
+                loading = false
+                error = null
+                errStreak = 0
+                if (it.duration > 0) duration = it.duration / 1000f
+            }
+        }
+        p.setOnCompletionListener {
+            if (my == token) {
+                playing = false
+                appCtx?.let { c -> next(c) }
+            }
+        }
+        p.setOnErrorListener { _, _, _ ->
+            if (my == token) {
+                releaseMp()
+                current?.let { t -> playWeb(t.id.filter { ch -> ch.isLetterOrDigit() || ch == '_' || ch == '-' }) }
+            }
+            true
+        }
+        p.prepareAsync()
+        true
+    } catch (e: Exception) {
+        releaseMp()
+        false
+    }
+
+    private fun playWeb(id: String) {
+        useWeb = true
         web?.onResume()
         web?.resumeTimers()
-        MusicService.start(ctx)
         if (ready) evalJs("play('$id')") else pendingId = id
     }
 
     fun toggle(ctx: Context) {
         if (current == null) return
-        evalJs("toggle()")
+        if (useWeb) {
+            evalJs("toggle()")
+        } else {
+            try {
+                mp?.let { if (it.isPlaying) { it.pause(); playing = false } else { it.start(); playing = true } }
+            } catch (_: Exception) {
+            }
+        }
         MusicService.refresh(ctx)
     }
 
@@ -318,13 +471,15 @@ function halt(){pl.stopVideo()}
 
     fun seekTo(fraction: Float) {
         if (duration <= 0f) return
-        val s = (fraction.coerceIn(0f, 1f) * duration)
+        val s = fraction.coerceIn(0f, 1f) * duration
         position = s
-        evalJs("seek($s)")
+        if (useWeb) evalJs("seek($s)") else try { mp?.seekTo((s * 1000).toInt()) } catch (_: Exception) { }
     }
 
     fun stop() {
-        evalJs("halt()")
+        token++
+        releaseMp()
+        if (ready) evalJs("halt()")
         playing = false
         loading = false
     }

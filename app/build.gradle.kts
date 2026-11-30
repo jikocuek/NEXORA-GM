@@ -12,8 +12,8 @@ android {
         applicationId = "com.nexora.booster"
         minSdk = 33
         targetSdk = 35
-        versionCode = 14
-        versionName = "2.6.3"
+        versionCode = 16
+        versionName = "2.7.0"
     }
 
     buildTypes {

@@ -45,3 +45,10 @@ Push folder ini ke repo -> tab Actions -> "Build NEXORA APK" -> unduh artifact N
 ## Catatan v2.6.3
 - Musik kini scrape langsung ke YouTube Music (InnerTube) di dalam app: tanpa server, langsung jalan. Server /backend jadi opsional.
 - Loading ala video: terowongan neon -> kilat -> wordmark GAME SPACE.
+
+## Catatan v2.6.4
+- Menu Musik dipisah: panel geser dari kanan (ikon musik di bar atas / ketuk bar pemutar). Layar utama bersih seperti video.
+- Pemutaran: scrape URL audio langsung (MediaPlayer), IFrame hanya cadangan.
+
+## Catatan v2.7.0
+- Tata letak mengikuti video: daftar game kiri (+ Tambah game), judul watermark besar, bubble "Halo, Player", tombol MULAI hex, tab bawah Lobi Game / Performa (Game Space Center dengan gauge), ikon musik & mode di kanan bawah.
