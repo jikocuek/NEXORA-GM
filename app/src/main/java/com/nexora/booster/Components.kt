@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +40,7 @@ object NX {
     val Orange = Color(0xFFFFB84D)
     val Red = Color(0xFFFF6B7D)
     val Scrim = Brush.verticalGradient(
-        listOf(Color(0xB3080412), Color(0x99080412), Color(0xE6080412))
+        listOf(Color(0xCC080412), Color(0xB3080412), Color(0xF0080412))
     )
     val BgBrush = Scrim
 }
@@ -54,9 +55,11 @@ fun NexoraTheme(content: @Composable () -> Unit) {
             onBackground = NX.Ink,
             onSurface = NX.Ink
         ),
-        content = content
+        content = { CompositionLocalProvider(LocalContentColor provides NX.Ink) { content() } }
     )
 }
+
+private val CardBrush = Brush.linearGradient(listOf(Color(0xE62A1F4A), Color(0xE6140D28), Color(0xE61E1538)))
 
 @Composable
 fun GlassCard(
@@ -70,7 +73,7 @@ fun GlassCard(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xB32A1F4A), Color(0xB3140D28), Color(0xB31E1538))))
+            .background(CardBrush)
             .border(1.dp, border, shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         content = content

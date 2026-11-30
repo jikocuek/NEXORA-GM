@@ -135,6 +135,7 @@ class OverlayService : Service() {
         var pkg: String? = null
         var lastPkg = ""
         var tick = 0
+        var lastCpu: Int? = null
         while (currentCoroutineContext().isActive) {
             if (tick % 2 == 0) pkg = FpsProbe.foregroundPackage()
             tick++
@@ -156,7 +157,8 @@ class OverlayService : Service() {
                     )
                 }
             }
-            val cpu = cpuSampler.sample()
+            if (tick % 2 == 1 || lastCpu == null) lastCpu = cpuSampler.sample()
+            val cpu = lastCpu
             val temp = Sys.batteryTemp(this)
             val shown = if (fps >= 0) fps else if (p != null && p != packageName) reading.value.fps else -1
             val txt = render(shown, cpu, temp.toInt())

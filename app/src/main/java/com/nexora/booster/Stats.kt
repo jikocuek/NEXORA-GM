@@ -41,7 +41,9 @@ class CpuSampler {
 /** FPS aplikasi di layar via SurfaceFlinger --latency. */
 object FpsProbe {
     private var cachedPkg: String? = null
-    private var cachedLayer: String? = null
+    private var layers: List<String> = emptyList()
+    private var bestLayer: String? = null
+    private var tick = 0
 
     fun foregroundPackage(): String? {
         val out = Shell.execBlocking(
@@ -50,33 +52,58 @@ object FpsProbe {
         return Regex("""u\d+\s+([A-Za-z0-9_.]+)/""").find(out)?.groupValues?.get(1)
     }
 
-    private fun findLayer(pkg: String): String? {
+    private fun candidateLayers(pkg: String): List<String> {
         val lines = Shell.execBlocking("dumpsys SurfaceFlinger --list").out
-            .lines().map { it.trim() }.filter { it.contains(pkg) }
-        return lines.firstOrNull { it.startsWith("SurfaceView") && it.contains("BLAST") }
-            ?: lines.firstOrNull { it.startsWith("SurfaceView") }
-            ?: lines.firstOrNull { it.contains("#") && !it.startsWith("Background") && !it.contains("Task=") }
-            ?: lines.firstOrNull()
+            .lines().map { it.trim() }
+            .filter { it.contains(pkg) && !it.startsWith("Background") && !it.contains("Task=") }
+        return (lines.filter { it.startsWith("SurfaceView") && it.contains("BLAST") } +
+            lines.filter { it.startsWith("SurfaceView") && !it.contains("BLAST") } +
+            lines.filter { !it.startsWith("SurfaceView") }).distinct().take(5)
     }
 
-    fun sampleFps(pkg: String): Int? {
-        if (cachedPkg != pkg) {
-            cachedPkg = pkg
-            cachedLayer = null
-        }
-        val layer = cachedLayer ?: findLayer(pkg)?.also { cachedLayer = it } ?: return null
+    private fun layerFps(layer: String): Int? {
         val safe = layer.replace("'", "'\\''")
         val out = Shell.execBlocking("dumpsys SurfaceFlinger --latency '$safe'").out
         val ts = out.lines().drop(1).mapNotNull { l ->
             val p = l.trim().split(Regex("\\s+"))
             if (p.size >= 3) p[1].toLongOrNull() else null
         }.filter { it > 0L && it != Long.MAX_VALUE }
-        if (ts.size < 2) {
-            cachedLayer = null
-            return null
-        }
+        if (ts.size < 2) return null
         val newest = ts.max()
         if (System.nanoTime() - newest > 2_000_000_000L) return 0
         return ts.count { it > newest - 1_000_000_000L }.coerceAtMost(240)
+    }
+
+    /** Ukur FPS: layer terbaik di-cache, semua kandidat dicek ulang tiap 6 sampel. */
+    fun sampleFps(pkg: String): Int? {
+        if (cachedPkg != pkg) {
+            cachedPkg = pkg
+            layers = emptyList()
+            bestLayer = null
+            tick = 0
+        }
+        if (layers.isEmpty()) layers = candidateLayers(pkg)
+        if (layers.isEmpty()) return null
+        tick++
+        val best = bestLayer
+        if (best != null && tick % 6 != 0) {
+            val f = layerFps(best)
+            if (f != null) return f
+            bestLayer = null
+            layers = emptyList()
+            return null
+        }
+        var top: Pair<String, Int>? = null
+        for (l in layers) {
+            val f = layerFps(l) ?: continue
+            if (top == null || f > top.second) top = l to f
+        }
+        if (top == null) {
+            layers = emptyList()
+            bestLayer = null
+            return null
+        }
+        bestLayer = top.first
+        return top.second
     }
 }
