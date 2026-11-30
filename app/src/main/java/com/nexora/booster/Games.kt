@@ -91,7 +91,7 @@ fun GamesScreen(vm: NexoraViewModel) {
 private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(CircleShape)
-            .background(if (selected) NX.Purple else Color(0xFF14141C))
+            .background(if (selected) NX.Purple else Color(0xB3140D28))
             .border(1.dp, if (selected) NX.Purple else NX.Border, CircleShape)
             .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp)
     ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium) }

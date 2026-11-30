@@ -59,7 +59,7 @@ fun MonitorScreen(vm: NexoraViewModel) {
                 )
                 Box(
                     Modifier.fillMaxWidth().clip(CircleShape)
-                        .background(if (running) Color(0xFF2A1A1E) else NX.Purple)
+                        .background(if (running) Color(0xFF5A2030) else NX.Purple)
                         .clickable { vm.toggleOverlay() }.padding(vertical = 13.dp),
                     contentAlignment = Alignment.Center
                 ) { Text(if (running) "Matikan Overlay FPS" else "Aktifkan Overlay FPS", fontWeight = FontWeight.SemiBold) }

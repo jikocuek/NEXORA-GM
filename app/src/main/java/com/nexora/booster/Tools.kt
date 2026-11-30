@@ -1,5 +1,7 @@
 package com.nexora.booster
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -56,20 +58,22 @@ fun ToolsScreen(vm: NexoraViewModel, onWhitelist: () -> Unit, onPermission: () -
 
 @Composable
 private fun ToolCard(t: Tool, modifier: Modifier) {
+    val borderC by animateColorAsState(if (t.active) NX.Purple else NX.Border, tween(300), label = "b")
+    val iconC by animateColorAsState(if (t.active) NX.Purple else NX.PurpleLight, tween(300), label = "i")
     GlassCard(
         modifier.heightIn(min = 130.dp), radius = 20.dp, onClick = t.onClick,
-        border = if (t.active) NX.Purple else NX.Border
+        border = borderC
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(t.icon, null, tint = if (t.active) NX.Purple else NX.PurpleLight, modifier = Modifier.size(26.dp))
+                Icon(t.icon, null, tint = iconC, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.weight(1f))
                 if (t.active) Text("ON", color = NX.Green, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(10.dp))
             Text(t.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Spacer(Modifier.height(2.dp))
-            Text(t.sub, color = NX.Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            Text(t.sub, color = NX.Muted, fontSize = 12.sp, lineHeight = 16.sp)
         }
     }
 }

@@ -11,6 +11,11 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -92,16 +97,19 @@ class OverlayService : Service() {
     }
 
     private fun addOverlay() {
+        val d = resources.displayMetrics.density
         val tv = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 12f
+            textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
-            setPadding(26, 12, 26, 12)
+            letterSpacing = 0.03f
+            setShadowLayer(4f * d, 0f, 1f * d, 0xFF000000.toInt())
+            setPadding((14 * d).toInt(), (8 * d).toInt(), (14 * d).toInt(), (8 * d).toInt())
             text = "NEXORA • menunggu game…"
             background = GradientDrawable().apply {
-                setColor(0xCC0B0B12.toInt())
-                cornerRadius = 44f
-                setStroke(2, 0xFF7C5CFF.toInt())
+                setColor(0xF2080412.toInt())
+                cornerRadius = 22f * d
+                setStroke((1.5f * d).toInt().coerceAtLeast(2), 0xFFA78BFF.toInt())
             }
         }
         val lp = WindowManager.LayoutParams(
@@ -150,11 +158,38 @@ class OverlayService : Service() {
             }
             val cpu = cpuSampler.sample()
             val temp = Sys.batteryTemp(this)
-            val fpsTxt = if (fps >= 0) "$fps" else "--"
-            val txt = "FPS $fpsTxt  •  CPU ${cpu ?: "--"}%  •  ${temp.toInt()}°C"
+            val shown = if (fps >= 0) fps else if (p != null && p != packageName) reading.value.fps else -1
+            val txt = render(shown, cpu, temp.toInt())
             ui.post { view?.text = txt }
             delay(1000)
         }
+    }
+
+    private fun render(fps: Int, cpu: Int?, temp: Int): CharSequence {
+        val sb = SpannableStringBuilder()
+        fun add(t: String, c: Int, big: Boolean = false) {
+            val st = sb.length
+            sb.append(t)
+            sb.setSpan(ForegroundColorSpan(c), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (big) {
+                sb.setSpan(StyleSpan(Typeface.BOLD), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.setSpan(RelativeSizeSpan(1.3f), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        val fpsCol = when {
+            fps < 0 -> 0xFFFFFFFF.toInt()
+            fps >= 55 -> 0xFF4DE08F.toInt()
+            fps >= 30 -> 0xFFFFD166.toInt()
+            else -> 0xFFFF6B7D.toInt()
+        }
+        val dim = 0xFFD9CCFF.toInt()
+        add("FPS ", dim)
+        add(if (fps >= 0) "$fps" else "--", fpsCol, true)
+        add("   CPU ", dim)
+        add("${cpu ?: "--"}%", 0xFFFFFFFF.toInt())
+        add("   ", dim)
+        add("$temp°C", if (temp >= 45) 0xFFFF6B7D.toInt() else 0xFFFFFFFF.toInt())
+        return sb
     }
 
     companion object {

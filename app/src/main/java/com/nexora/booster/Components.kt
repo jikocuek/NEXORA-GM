@@ -27,16 +27,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object NX {
-    val Bg = Color(0xFF050507)
-    val Card2 = Color(0xFF14141C)
-    val Border = Color(0x26FFFFFF)
-    val Purple = Color(0xFF7C5CFF)
-    val PurpleLight = Color(0xFFB39DFF)
-    val Muted = Color(0xFF9A9AAE)
-    val Green = Color(0xFF2ED573)
-    val Orange = Color(0xFFFFA502)
-    val Red = Color(0xFFFF4757)
-    val BgBrush = Brush.verticalGradient(listOf(Color(0xFF060609), Color(0xFF0C0A14), Color(0xFF050507)))
+    val Bg = Color(0xFF0A0614)
+    val Card2 = Color(0xFF1A1230)
+    val Border = Color(0x3DD9C8FF)
+    val Purple = Color(0xFFA78BFF)
+    val PurpleLight = Color(0xFFD9CCFF)
+    val Pink = Color(0xFFFF8FC7)
+    val Ink = Color(0xFFF7F3FF)
+    val Muted = Color(0xFFC4BCDD)
+    val Green = Color(0xFF4DE08F)
+    val Orange = Color(0xFFFFB84D)
+    val Red = Color(0xFFFF6B7D)
+    val Scrim = Brush.verticalGradient(
+        listOf(Color(0xB3080412), Color(0x99080412), Color(0xE6080412))
+    )
+    val BgBrush = Scrim
 }
 
 @Composable
@@ -46,8 +51,8 @@ fun NexoraTheme(content: @Composable () -> Unit) {
             primary = NX.Purple,
             background = NX.Bg,
             surface = NX.Card2,
-            onBackground = Color.White,
-            onSurface = Color.White
+            onBackground = NX.Ink,
+            onSurface = NX.Ink
         ),
         content = content
     )
@@ -65,7 +70,7 @@ fun GlassCard(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF1C1B27), Color(0xFF0D0D14), Color(0xFF14131D))))
+            .background(Brush.linearGradient(listOf(Color(0xB32A1F4A), Color(0xB3140D28), Color(0xB31E1538))))
             .border(1.dp, border, shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         content = content

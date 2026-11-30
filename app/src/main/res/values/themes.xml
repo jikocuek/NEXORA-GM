@@ -1,6 +1,7 @@
 <resources>
     <style name="Theme.Nexora" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:windowBackground">#050507</item>
+        <item name="android:windowBackground">@drawable/bg_nexora</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
     </style>
 </resources>

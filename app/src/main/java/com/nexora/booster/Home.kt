@@ -61,16 +61,21 @@ private fun Header(onPro: () -> Unit, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val shape = RoundedCornerShape(20.dp)
         Box(
-            Modifier.size(60.dp).clip(shape).background(Color(0xFF08080C)).border(1.dp, NX.Border, shape),
+            Modifier.size(60.dp).clip(shape).border(1.5.dp, NX.Purple, shape),
             contentAlignment = Alignment.Center
-        ) { NLogo(Modifier.size(38.dp)) }
+        ) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(R.drawable.nexora_avatar), null,
+                Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            )
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("NEXORA", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp, maxLines = 1)
             Text("Game Booster & Performance", color = NX.Muted, fontSize = 12.sp, maxLines = 1)
         }
         Row(
-            Modifier.clip(CircleShape).border(1.dp, NX.Border, CircleShape).background(Color(0xFF0F0F16))
+            Modifier.clip(CircleShape).border(1.dp, NX.Border, CircleShape).background(Color(0xB3140D28))
                 .clickable(onClick = onPro).padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -114,7 +119,7 @@ private fun HeroCard(vm: NexoraViewModel, onPermission: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             Row(
-                Modifier.clip(CircleShape).background(Color(0xFF0A0A10)).border(1.dp, NX.Border, CircleShape)
+                Modifier.clip(CircleShape).background(Color(0xB3140D28)).border(1.dp, NX.Border, CircleShape)
                     .clickable { vm.boostNow() }.padding(horizontal = 18.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -151,15 +156,15 @@ private fun StatCard(
 private fun NavRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth(), radius = 22.dp, onClick = onClick) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF1A1A24)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color(0xFFC9C9DD), modifier = Modifier.size(30.dp))
+            Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0x66A78BFF)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color(0xFFE9E2FF), modifier = Modifier.size(30.dp))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(sub, color = NX.Muted, fontSize = 13.sp)
             }
-            Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF1A1A24)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0x66A78BFF)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.ChevronRight, null, tint = Color.White)
             }
         }
@@ -189,7 +194,7 @@ private fun PermissionBanner(vm: NexoraViewModel, onClick: () -> Unit) {
     val ok = vm.allPermissionsOk
     GlassCard(Modifier.fillMaxWidth(), radius = 22.dp, onClick = onClick) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(56.dp).clip(CircleShape).background(Color(0xFF22222E)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(56.dp).clip(CircleShape).background(Color(0x66A78BFF)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.VerifiedUser, null, tint = Color.White, modifier = Modifier.size(30.dp))
             }
             Spacer(Modifier.width(14.dp))
