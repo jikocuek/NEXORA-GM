@@ -27,11 +27,11 @@ jobs:
 
       # Android SDK sudah terpasang di runner ubuntu-latest (ANDROID_HOME).
       # Action android-actions/setup-android dihapus karena gagal ("Failed to find package 'tools'").
-      - name: Install Android SDK 36
+      - name: Install Android SDK 35
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "platform-tools" "platforms;android-36" "build-tools;35.0.0"
+          "$SDKM" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

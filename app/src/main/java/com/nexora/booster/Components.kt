@@ -1,0 +1,165 @@
+package com.nexora.booster
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+object NX {
+    val Bg = Color(0xFF050507)
+    val Card2 = Color(0xFF14141C)
+    val Border = Color(0x26FFFFFF)
+    val Purple = Color(0xFF7C5CFF)
+    val PurpleLight = Color(0xFFB39DFF)
+    val Muted = Color(0xFF9A9AAE)
+    val Green = Color(0xFF2ED573)
+    val Orange = Color(0xFFFFA502)
+    val Red = Color(0xFFFF4757)
+    val BgBrush = Brush.verticalGradient(listOf(Color(0xFF060609), Color(0xFF0C0A14), Color(0xFF050507)))
+}
+
+@Composable
+fun NexoraTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = NX.Purple,
+            background = NX.Bg,
+            surface = NX.Card2,
+            onBackground = Color.White,
+            onSurface = Color.White
+        ),
+        content = content
+    )
+}
+
+@Composable
+fun GlassCard(
+    modifier: Modifier = Modifier,
+    radius: Dp = 24.dp,
+    onClick: (() -> Unit)? = null,
+    border: Color = NX.Border,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(radius)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(Color(0xFF1C1B27), Color(0xFF0D0D14), Color(0xFF14131D))))
+            .border(1.dp, border, shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        content = content
+    )
+}
+
+@Composable
+fun NLogo(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val p = Path().apply {
+            moveTo(w * 0.20f, h * 0.74f)
+            lineTo(w * 0.20f, h * 0.28f)
+            lineTo(w * 0.34f, h * 0.28f)
+            lineTo(w * 0.66f, h * 0.58f)
+            lineTo(w * 0.66f, h * 0.28f)
+            lineTo(w * 0.80f, h * 0.28f)
+            lineTo(w * 0.80f, h * 0.74f)
+            lineTo(w * 0.66f, h * 0.74f)
+            lineTo(w * 0.34f, h * 0.44f)
+            lineTo(w * 0.34f, h * 0.74f)
+            close()
+        }
+        drawPath(p, Brush.linearGradient(listOf(Color.White, NX.Purple)))
+    }
+}
+
+@Composable
+fun Sparkline(values: List<Float>, color: Color, minV: Float, maxV: Float, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        if (values.size < 2) return@Canvas
+        val w = size.width
+        val h = size.height
+        val range = (maxV - minV).coerceAtLeast(1f)
+        val step = w / (values.size - 1)
+        val line = Path()
+        val fill = Path()
+        values.forEachIndexed { i, v ->
+            val x = i * step
+            val y = h - ((v - minV) / range).coerceIn(0f, 1f) * h * 0.85f - h * 0.05f
+            if (i == 0) {
+                line.moveTo(x, y)
+                fill.moveTo(x, h)
+                fill.lineTo(x, y)
+            } else {
+                line.lineTo(x, y)
+                fill.lineTo(x, y)
+            }
+        }
+        fill.lineTo(w, h)
+        fill.close()
+        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.45f), Color.Transparent)))
+        drawPath(line, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+fun PerfGauge(percent: Int, label: String, modifier: Modifier = Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 14.dp.toPx()
+            val dia = size.minDimension - stroke
+            val topLeft = Offset((size.width - dia) / 2f, (size.height - dia) / 2f)
+            val arcSize = Size(dia, dia)
+            drawArc(
+                color = Color(0x1FFFFFFF), startAngle = 140f, sweepAngle = 260f, useCenter = false,
+                topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round)
+            )
+            drawArc(
+                brush = Brush.sweepGradient(listOf(NX.Purple, NX.PurpleLight, NX.Purple)),
+                startAngle = 140f, sweepAngle = 260f * percent / 100f, useCenter = false,
+                topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round)
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Default.SportsEsports, null, tint = Color(0xFFB8B8CC), modifier = Modifier.size(34.dp))
+            Text("$percent%", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(label, fontSize = 11.sp, color = NX.Muted)
+        }
+    }
+}
+
+@Composable
+fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 4.dp, height = 22.dp).clip(RoundedCornerShape(2.dp)).background(NX.Purple))
+        Spacer(Modifier.width(10.dp))
+        Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        if (action != null) {
+            Text(
+                "$action  ›", color = NX.Muted, fontSize = 14.sp,
+                modifier = Modifier.clickable(onClick = onAction)
+            )
+        }
+    }
+}
