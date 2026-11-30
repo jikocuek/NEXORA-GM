@@ -2,6 +2,9 @@ package com.nexora.booster
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,113 +65,128 @@ fun GameSpaceScreen(vm: NexoraViewModel, onExit: () -> Unit, onProfile: (AppEntr
         }
     }
 
+    var intro by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { delay(1900); intro = false }
+
     Box(Modifier.fillMaxSize()) {
         SpaceBackground(Modifier.fillMaxSize())
-        Row(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            LeftPanel(vm, onExit, Modifier.width(158.dp).fillMaxHeight())
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                GameArea(vm, onProfile, Modifier.weight(1f).fillMaxWidth())
-                NowPlayingBar(Modifier.fillMaxWidth())
-            }
-            MusicPanel(vm, Modifier.width(290.dp).fillMaxHeight())
-        }
-    }
-}
-
-// ───────────────────────── kiri ─────────────────────────
-
-@Composable
-private fun LeftPanel(vm: NexoraViewModel, onExit: () -> Unit, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onExit, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Color.White)
-            }
-            NLogo(Modifier.size(28.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("NEXORA", fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp, fontSize = 15.sp)
-        }
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(PanelBg)
-                .border(1.dp, NX.Border, RoundedCornerShape(18.dp)).padding(10.dp),
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Stat(Icons.Default.Memory, "CPU", if (vm.shizukuGranted) "${vm.cpu}%" else "--")
-            Stat(Icons.Default.DeveloperBoard, "RAM", "${vm.ramPct}%")
-            Stat(Icons.Default.Thermostat, "Suhu", "${vm.temp.toInt()}°C")
+            TopBar(vm, onExit)
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GameArea(vm, onProfile, Modifier.weight(1f).fillMaxWidth())
+                    NowPlayingBar(Modifier.fillMaxWidth())
+                }
+                MusicPanel(vm, Modifier.width(280.dp).fillMaxHeight())
+            }
         }
-        ToggleChip(Icons.Default.Bolt, "Auto Boost", vm.autoBoost) { vm.updateAutoBoost(!vm.autoBoost) }
-        ToggleChip(Icons.Default.RocketLaunch, "Performa", vm.perfMode) { vm.togglePerf() }
-        ToggleChip(Icons.Default.AcUnit, "Cooler", vm.coolerMode) { vm.toggleCooler() }
+        AnimatedVisibility(intro, exit = fadeOut(tween(500))) { TunnelLoading() }
+    }
+}
+
+// ───────────────────────── atas / daftar game / hero ─────────────────────────
+
+@Composable
+private fun TopBar(vm: NexoraViewModel, onExit: () -> Unit) {
+    val clock by produceState("--:--") {
+        while (true) {
+            val n = java.time.LocalTime.now()
+            value = "%02d:%02d".format(n.hour, n.minute)
+            delay(20_000)
+        }
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        IconButton(onClick = onExit, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+        NLogo(Modifier.size(22.dp))
+        Text("NEXORA", fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp, fontSize = 13.sp)
+        Row(
+            Modifier.clip(CircleShape).background(NX.Green.copy(alpha = 0.22f)).padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(if (vm.charging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull, null, tint = NX.Green, modifier = Modifier.size(13.dp))
+            Spacer(Modifier.width(3.dp))
+            Text("${vm.batteryPct}%", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = NX.Green)
+        }
+        Text(clock, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.weight(1f))
+        MiniStat(Icons.Default.Memory, if (vm.shizukuGranted) "${vm.cpu}%" else "--")
+        MiniStat(Icons.Default.DeveloperBoard, "${vm.ramPct}%")
+        MiniStat(Icons.Default.Thermostat, "${vm.temp.toInt()}°")
+        IconToggle(Icons.Default.Bolt, vm.autoBoost) { vm.updateAutoBoost(!vm.autoBoost) }
+        IconToggle(Icons.Default.RocketLaunch, vm.perfMode) { vm.togglePerf() }
+        IconToggle(Icons.Default.AcUnit, vm.coolerMode) { vm.toggleCooler() }
     }
 }
 
 @Composable
-private fun Stat(icon: ImageVector, label: String, value: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = NX.PurpleLight, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = NX.Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-        Text(value, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-    }
-}
-
-@Composable
-private fun ToggleChip(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+private fun MiniStat(icon: ImageVector, value: String) {
     Row(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(if (on) NX.Purple.copy(alpha = 0.22f) else PanelBg)
-            .border(1.dp, if (on) NX.Purple else NX.Border, shape)
-            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 9.dp),
+        Modifier.clip(CircleShape).background(PanelBg).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = if (on) NX.Purple else NX.Muted, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Text(if (on) "ON" else "OFF", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (on) NX.Green else NX.Muted)
+        Icon(icon, null, tint = NX.PurpleLight, modifier = Modifier.size(13.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(value, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
-// ───────────────────────── tengah ─────────────────────────
+@Composable
+private fun IconToggle(icon: ImageVector, on: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(30.dp).clip(CircleShape)
+            .background(if (on) NX.Purple.copy(alpha = 0.30f) else PanelBg)
+            .border(1.dp, if (on) NX.Purple else NX.Border, CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, null, tint = if (on) NX.Purple else NX.Muted, modifier = Modifier.size(16.dp)) }
+}
 
 @Composable
 private fun GameArea(vm: NexoraViewModel, onProfile: (AppEntry) -> Unit, modifier: Modifier) {
     var tab by remember { mutableIntStateOf(0) }
+    var selPkg by remember { mutableStateOf<String?>(null) }
     val list = remember(vm.apps, vm.favorites, tab) {
         val base = if (tab == 0) vm.apps.filter { it.isGame || it.pkg in vm.favorites } else vm.apps
         val last = vm.prefs.lastGame
         base.sortedByDescending { it.pkg == last }
     }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("GAME SPACE", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
-                Text("Pilih game, musik jalan terus", color = NX.Muted, fontSize = 11.sp)
+    val sel = list.firstOrNull { it.pkg == selPkg } ?: list.firstOrNull()
+
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.width(150.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TabPill("Game", tab == 0) { tab = 0 }
+                TabPill("Semua", tab == 1) { tab = 1 }
             }
-            TabPill("Game", tab == 0) { tab = 0 }
-            TabPill("Semua App", tab == 1) { tab = 1 }
-        }
-        if (list.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(
-                    if (tab == 0) "Belum ada game terdeteksi.\nBuka \"Semua App\" lalu beri bintang ★ pada game kamu."
-                    else "Tidak ada aplikasi ditemukan.",
-                    color = NX.Muted, fontSize = 13.sp, textAlign = TextAlign.Center
-                )
-            }
-        } else {
-            LazyRow(
-                Modifier.weight(1f).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(end = 8.dp)
-            ) {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(list, key = { it.pkg }) { app ->
-                    GameCard(vm, app, app.pkg == vm.prefs.lastGame, onProfile, Modifier.fillMaxHeight().width(138.dp))
+                    val on = app.pkg == sel?.pkg
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(if (on) NX.Purple.copy(alpha = 0.26f) else Color.Transparent)
+                            .border(1.dp, if (on) NX.Purple else Color.Transparent, RoundedCornerShape(16.dp))
+                            .clickable { selPkg = app.pkg }.padding(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GsIcon(app, 38.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(app.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp)
+                    }
                 }
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            if (sel == null) {
+                Text(
+                    if (tab == 0) "Belum ada game terdeteksi.\nBuka \"Semua\" lalu beri bintang ★ pada game kamu." else "Tidak ada aplikasi.",
+                    color = NX.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center)
+                )
+            } else {
+                Hero(vm, sel, sel.pkg == vm.prefs.lastGame, onProfile)
             }
         }
     }
@@ -195,47 +213,43 @@ private fun GsIcon(app: AppEntry, size: Dp) {
     }
 }
 
+/** Game terpilih: ikon besar + nama, tombol MULAI besar di kanan bawah (seperti video referensi). */
 @Composable
-private fun GameCard(vm: NexoraViewModel, app: AppEntry, last: Boolean, onProfile: (AppEntry) -> Unit, modifier: Modifier) {
+private fun Hero(vm: NexoraViewModel, app: AppEntry, last: Boolean, onProfile: (AppEntry) -> Unit) {
     val fav = app.pkg in vm.favorites
     val hasProfile = app.pkg in vm.profilePkgs
-    val shape = RoundedCornerShape(24.dp)
-    Column(
-        modifier.clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xCC2A1D4F), Color(0xE6130B26))))
-            .border(1.4.dp, if (last) NX.Purple else NX.Border, shape)
-            .clickable { vm.launchGame(app.pkg) }
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { vm.toggleFavorite(app.pkg) }, modifier = Modifier.size(30.dp)) {
-                Icon(
-                    if (fav) Icons.Default.Star else Icons.Default.StarBorder, "Favorit",
-                    tint = if (fav) NX.Orange else NX.Muted, modifier = Modifier.size(18.dp)
-                )
+    Box(Modifier.fillMaxSize()) {
+        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
+            Box(contentAlignment = Alignment.Center) {
+                Box(Modifier.size(150.dp).background(Brush.radialGradient(listOf(NX.Purple.copy(alpha = 0.45f), Color.Transparent)), CircleShape))
+                GsIcon(app, 96.dp)
             }
-            if (last) Text("TERAKHIR", color = NX.PurpleLight, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            IconButton(onClick = { onProfile(app) }, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Default.Tune, "Profil", tint = if (hasProfile) NX.Purple else NX.Muted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.widthIn(max = 220.dp)) {
+                if (last) Text("TERAKHIR DIMAINKAN", color = NX.PurpleLight, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text(app.label, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 26.sp)
+                Text(if (hasProfile) "Profil game aktif" else "Siap dimainkan", color = NX.Muted, fontSize = 11.sp)
+                Row {
+                    IconButton(onClick = { vm.toggleFavorite(app.pkg) }, modifier = Modifier.size(34.dp)) {
+                        Icon(if (fav) Icons.Default.Star else Icons.Default.StarBorder, "Favorit", tint = if (fav) NX.Orange else NX.Muted)
+                    }
+                    IconButton(onClick = { onProfile(app) }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.Tune, "Profil", tint = if (hasProfile) NX.Purple else NX.Muted)
+                    }
+                }
             }
         }
-        Box(contentAlignment = Alignment.Center) {
-            Box(Modifier.size(86.dp).background(Brush.radialGradient(listOf(NX.Purple.copy(alpha = 0.40f), Color.Transparent)), CircleShape))
-            GsIcon(app, 58.dp)
-        }
-        Text(
-            app.label, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2,
-            textAlign = TextAlign.Center, lineHeight = 15.sp, overflow = TextOverflow.Ellipsis
-        )
         Row(
-            Modifier.fillMaxWidth().clip(CircleShape)
-                .background(Brush.horizontalGradient(listOf(NX.Purple, NX.Pink))).padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+            Modifier.align(Alignment.BottomEnd).clip(RoundedCornerShape(18.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xFFFF3D6E), Color(0xFFFF8FC7))))
+                .clickable { vm.launchGame(app.pkg) }.padding(start = 22.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.PlayArrow, null, tint = Ink, modifier = Modifier.size(18.dp))
-            Text("MAIN", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 1.sp)
+            Text("MULAI", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.width(14.dp))
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x55000000)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.ChevronRight, null, tint = Color.White)
+            }
         }
     }
 }

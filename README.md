@@ -37,3 +37,7 @@ Push folder ini ke repo -> tab Actions -> "Build NEXORA APK" -> unduh artifact N
 - Musik: pencarian real-time + saran pencarian lewat backend `backend/` (paket npm `ytmusic-api`). Deploy ke Vercel, lalu tempel URL-nya di Game Space -> ikon gear di panel Musik. Musik tetap jalan saat game dibuka (service latar depan).
 - Animasi loading pertama baru (warp bintang + cincin orbit + progress), tanpa foto.
 - Semua foto di APK dihapus (avatar, foto latar, ikon foto). Ikon launcher kini vektor logo N; latar bawaan = luar angkasa beranimasi (wallpaper custom di Tampilan tetap bisa dipakai).
+
+## Catatan v2.6.1
+- Game Space ditata ulang seperti referensi: bar atas (baterai, jam, CPU/RAM/suhu, mode), daftar game di kiri, game terpilih + tombol MULAI besar, panel musik di kanan.
+- Intro loading terowongan hyperspace neon (juga dipakai di loading pertama aplikasi).

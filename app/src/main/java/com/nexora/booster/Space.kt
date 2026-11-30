@@ -5,7 +5,27 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -152,4 +172,72 @@ private fun DrawScope.orbit(a1: Float, a2: Float) {
     dot(a1, outer, NX.Purple, 5f)
     dot(a1 + 180f, outer, NX.PurpleLight, 3f)
     dot(a2, inner, NX.Pink, 4f)
+}
+
+
+private val Neon = listOf(Color(0xFF2BD9FF), Color(0xFF4D6BFF), Color(0xFFFF3DB8), Color(0xFFFFFFFF), Color(0xFFB36BFF))
+
+/** Terowongan hyperspace neon (sinar biru/magenta + lantai grid) seperti intro Game Space di video referensi. */
+@Composable
+fun TunnelCanvas(modifier: Modifier = Modifier) {
+    val rays = remember {
+        val rnd = Random(5)
+        List(80) { Triple(rnd.nextFloat() * 2f * PI.toFloat(), rnd.nextFloat(), Neon[rnd.nextInt(Neon.size)]) }
+    }
+    val tr = rememberInfiniteTransition(label = "tunnel")
+    val t = tr.animateFloat(0f, 1f, infiniteRepeatable(tween(1500, easing = LinearEasing)), label = "tt")
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val c = Offset(w / 2f, h * 0.46f)
+        val maxR = kotlin.math.hypot(w, h)
+        drawRect(Color(0xFF03020A))
+        val grid = Color(0xFFFF3DB8).copy(alpha = 0.28f)
+        for (i in -6..6) drawLine(grid, c, Offset(c.x + i * w * 0.22f, h), 1.dp.toPx())
+        for (i in 0 until 8) {
+            val f = (i + t.value) / 8f
+            val y = c.y + (h - c.y) * f * f
+            drawLine(grid, Offset(0f, y), Offset(w, y), 1.dp.toPx())
+        }
+        for ((ang, ph, col) in rays) {
+            val f = (t.value + ph) % 1f
+            val r0 = f * f * maxR * 0.55f
+            val r1 = r0 + (0.03f + 0.22f * f) * maxR * 0.5f
+            val dx = cos(ang)
+            val dy = sin(ang) * 0.7f
+            drawLine(
+                col.copy(alpha = (f * 1.4f).coerceAtMost(0.95f)),
+                Offset(c.x + dx * r0, c.y + dy * r0), Offset(c.x + dx * r1, c.y + dy * r1),
+                strokeWidth = (0.8f + f * 3f).dp.toPx(), cap = StrokeCap.Round
+            )
+        }
+        drawCircle(
+            Brush.radialGradient(listOf(Color.White.copy(alpha = 0.85f), Color(0xFF7A5CFF).copy(alpha = 0.35f), Color.Transparent), center = c, radius = h * 0.35f),
+            radius = h * 0.35f, center = c
+        )
+    }
+}
+
+/** Layar loading Game Space: terowongan neon + judul + progress. Memblokir sentuhan selama tampil. */
+@Composable
+fun TunnelLoading(modifier: Modifier = Modifier) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(1800, easing = FastOutSlowInEasing)) }
+    Box(
+        modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } },
+        contentAlignment = Alignment.Center
+    ) {
+        TunnelCanvas(Modifier.fillMaxSize())
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("NEXORA", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 8.sp, color = Color.White)
+            Text("GAME SPACE", fontSize = 12.sp, letterSpacing = 6.sp, color = NX.PurpleLight)
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.width(200.dp).height(3.dp).clip(CircleShape).background(Color(0x33FFFFFF))) {
+                Box(
+                    Modifier.fillMaxWidth(progress.value).fillMaxHeight()
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF2BD9FF), Color(0xFFFF3DB8))))
+                )
+            }
+        }
+    }
 }

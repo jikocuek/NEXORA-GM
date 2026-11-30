@@ -314,7 +314,7 @@ private fun Splash() {
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         contentAlignment = Alignment.Center
     ) {
-        WarpCanvas(Modifier.fillMaxSize())
+        TunnelCanvas(Modifier.fillMaxSize())
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
                 OrbitRings(Modifier.fillMaxSize())
